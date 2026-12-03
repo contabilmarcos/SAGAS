@@ -8,12 +8,13 @@ html = (ROOT / 'tests/assistente-etapa01.html').read_text(encoding='utf-8')
 html = html.split('<script>\n(async () => {')[0]
 html += """<script>
 let authenticated = true;
-SAGAS_ASSISTENTE.mount({isAuthenticated: () => authenticated});
+SAGAS_ASSISTENTE.mount(fixtureBridge(() => authenticated));
 document.querySelector('#app').classList.remove('hidden');
 </script></body></html>"""
 html = html.replace('<link rel="stylesheet" href="../assistente/assistente.css">',
                     '<style>' + (ROOT / 'assistente/assistente.css').read_text(encoding='utf-8') + '</style>')
 for path in ['assistente/motor-fluxos.js', 'assistente/fluxos/demonstracao.js',
+             'assistente/api.js', 'assistente/permissoes.js',
              'assistente/interface-fluxos.js', 'assistente/assistente.js']:
     marker = '<script src="../' + path + '"></script>'
     assert html.count(marker) == 1

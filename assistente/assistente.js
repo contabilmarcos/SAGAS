@@ -3,8 +3,11 @@
   'use strict';
   let mounted = false;
 
-  function mount({ isAuthenticated } = {}) {
-    if (mounted || typeof isAuthenticated !== 'function') return;
+  function mount({ readContext, request, onExpired } = {}) {
+    if (mounted || !window.SAGAS_ASSISTENTE_API || !window.SAGAS_ASSISTENTE_PERMISSOES ||
+        !window.SAGAS_MOTOR_FLUXOS || !window.SAGAS_FLUXOS_DEMO || !window.SAGAS_INTERFACE_FLUXOS) return;
+    if ([readContext, request, onExpired].some(fn => typeof fn !== 'function')) return;
+    const security = window.SAGAS_ASSISTENTE_API.createSession({ readContext, request, onExpired });
     const app = document.getElementById('app');
     const company = document.getElementById('companySelect');
     if (!app || !company) return;
@@ -59,17 +62,21 @@
     let mode = 'minimized';
     let preferred = 'side';
     let companyValue = company.value;
-    let flow = null;
+    let flow = null, lastContext = null, inFlight = null, loggingOut = false;
 
-    function allowed() {
-      try {
-        return !app.classList.contains('hidden') && Boolean(isAuthenticated());
-      } catch {
-        return false;
-      }
+    function invalidate() {
+      security.invalidate();
+      inFlight = null;
+      flow?.reset();
+      minimize({ reset: true, restoreFocus: false });
     }
 
     function minimize({ reset = false, restoreFocus = true } = {}) {
+      // Invalidar autorizações pendentes sem descartar um rascunho válido.
+      // A próxima abertura sempre faz uma nova consulta, não reaproveita a anterior.
+      security.invalidate();
+      inFlight = null;
+      flow?.suspend();
       if (dialog.open) dialog.close();
       mode = 'minimized';
       if (reset) preferred = 'side';
@@ -80,20 +87,36 @@
     }
 
     function sync() {
-      const authenticated = allowed();
-      const changedCompany = companyValue !== company.value;
+      const context = security.contextKey();
+      const hidden = app.classList.contains('hidden');
+      if (hidden || !context) loggingOut = false;
+      const authenticated = Boolean(context) && !hidden && !loggingOut;
+      const changed = lastContext !== context || companyValue !== company.value;
+      lastContext = context;
       companyValue = company.value;
       root.hidden = !authenticated;
-      if (!authenticated || changedCompany) {
-        flow?.reset();
-        minimize({ reset: true, restoreFocus: false });
-      }
+      if (!authenticated || changed) invalidate();
       return authenticated;
+    }
+
+    function refreshAccess() {
+      if (!sync() || !dialog.open) return Promise.resolve(false);
+      if (inFlight) return inFlight;
+      flow.suspend();
+      const task = security.verify().then(result => {
+        if (inFlight !== task || !sync() || inFlight !== task) return false;
+        flow.applyAccess(result);
+        return result.status === 'ready';
+      }).catch(() => {
+        if (inFlight === task) flow.applyAccess({status: 'unavailable'});
+        return false;
+      }).finally(() => { if (inFlight === task) inFlight = null; });
+      inFlight = task;
+      return task;
     }
 
     function open(next) {
       if (!sync()) return;
-      flow?.refresh();
       if (dialog.open) dialog.close();
       mode = preferred = next;
       dialog.dataset.mode = next;
@@ -106,6 +129,7 @@
       if (full) dialog.showModal();
       else dialog.show();
       title.focus({ preventScroll: true });
+      void refreshAccess();
     }
 
     launcher.addEventListener('click', () => open(preferred));
@@ -128,10 +152,31 @@
     new MutationObserver(sync).observe(app, { attributes: true, attributeFilter: ['class'] });
     new MutationObserver(sync).observe(company, { childList: true });
     company.addEventListener('change', sync);
-    // Sem dependências da Etapa 02, preservar a prévia visual da Etapa 01.
-    if (window.SAGAS_MOTOR_FLUXOS && window.SAGAS_FLUXOS_DEMO && window.SAGAS_INTERFACE_FLUXOS) {
-      flow = window.SAGAS_INTERFACE_FLUXOS.mount(root, { guard: () => sync() && dialog.open });
-    }
+    // Suspender imediatamente, sem interferir na requisição de logout do ERP.
+    document.getElementById('logoutBtn')?.addEventListener('click', () => {
+      loggingOut = true;
+      sync();
+    }, true);
+    window.addEventListener('storage', event => {
+      if (event.key === null || ['erp_token', 'erp_user', 'erp_company', 'erp_api'].includes(event.key)) {
+        invalidate();
+        sync();
+      }
+    });
+    const recheck = () => { if (sync() && dialog.open) void refreshAccess(); };
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') recheck();
+      else if (dialog.open) {
+        security.invalidate();
+        inFlight = null;
+        flow.suspend();
+      }
+    });
+    setInterval(recheck, 30000);
+    flow = window.SAGAS_INTERFACE_FLUXOS.mount(root, {
+      guard: () => sync() && dialog.open, verify: refreshAccess
+    });
     sync();
   }
 

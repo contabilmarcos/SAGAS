@@ -1,14 +1,23 @@
 /* Renderização dos fluxos dentro da estrutura visual da Etapa 01. */
 (() => {
   'use strict';
-  function mount(root, { guard }) {
+  function mount(root, { guard, verify }) {
     const engine = globalThis.SAGAS_MOTOR_FLUXOS.createEngine(globalThis.SAGAS_FLUXOS_DEMO.getModules());
     const modules = engine.getModules();
+    const policy = globalThis.SAGAS_ASSISTENTE_PERMISSOES;
+    let access = null;
+    const visible = () => policy.visible(modules, access);
+    function allowedState(s) {
+      if (access?.status !== 'ready') return false;
+      if (!s.moduleId) return true;
+      return s.operationId ? policy.can(access, s.moduleId, s.operationId) :
+        visible().some(m => m.id === s.moduleId);
+    }
     const stageLabel = root.querySelector('.sa-stage');
     const bubble = root.querySelector('.sa-bubble');
     const status = root.querySelector('.sa-status');
-    stageLabel.textContent = 'Etapa 02 · Fluxos de demonstração';
-    root.querySelector('#sa-description').textContent = 'Navegue pelos fluxos guiados usando somente dados fictícios.';
+    stageLabel.textContent = 'Etapa 03 · Autenticação e permissões';
+    root.querySelector('#sa-description').textContent = 'Navegue pelos fluxos autorizados da empresa ativa usando somente dados fictícios.';
     bubble.lastElementChild.remove();
     status.textContent = 'Simulação local. Nenhum dado é gravado no SAGAS.';
     const area = document.createElement('section');
@@ -28,7 +37,7 @@
     function button(parent, label, action, primary = false) {
       const b = element('button', label, parent, primary ? 'sa-primary' : 'sa-choice');
       b.type = 'button'; b.dataset.saFlow = action.type;
-      b.addEventListener('click', () => act(action));
+      b.addEventListener('click', () => { if (area.contains(b)) void act(action); });
       return b;
     }
     function field(parent, definition, value, index) {
@@ -49,7 +58,9 @@
       control.value = value;
       control.required = true;
       control.addEventListener(definition.type === 'select' ? 'change' : 'input', () => {
-        if (!guard()) return;
+        if (!guard() || !area.contains(control)) return;
+        const before = engine.getState();
+        if (!allowedState(before) || before.stage !== renderedStage) { render(false); return; }
         const s = engine.dispatch({ type: index === undefined ? 'field' : 'itemField',
           id: definition.id, index, value: control.value });
         if (s.stage !== renderedStage) render(true);
@@ -64,10 +75,20 @@
         element('dd', displayed(f, values[f.id]), dl);
       }
     }
-    function act(action) {
+    async function act(action) {
       if (!guard()) return;
+      if (action.type === 'retryAccess') { await verify(); return; }
       const before = engine.getState();
+      if (!allowedState(before)) { render(false); return; }
       if (before.stage !== renderedStage) { render(true); return; }
+      if (action.type === 'module' && !visible().some(m => m.id === action.id)) return;
+      if (action.type === 'operation' || action.type === 'confirm') {
+        // Não reutilizar a permissão da abertura para iniciar/confirmar uma operação.
+        const op = action.type === 'operation' ? action.id : before.operationId;
+        if (!policy.can(access, before.moduleId, op)) return;
+        if (!await verify() || !guard() || !policy.can(access, before.moduleId, op) ||
+            JSON.stringify(engine.getState()) !== JSON.stringify(before)) return;
+      }
       const after = engine.dispatch(action);
       render(true);
       if (action.type === 'confirm' && after.stage === 'executing' && pending === null) {
@@ -93,7 +114,16 @@
       renderedStage = s.stage;
       area.replaceChildren();
       errorText = null;
-      const mod = modules.find(m => m.id === s.moduleId);
+      if (access?.status !== 'ready') {
+        renderedStage = 'access';
+        element('h3', access === null ? 'Validando acesso…' : 'Acesso não disponível', area);
+        element('p', access === null ? 'Conferindo sessão, empresa e permissões.' :
+          'Não foi possível validar o acesso. O rascunho foi descartado.', area).setAttribute('role', 'status');
+        if (access !== null) button(area, 'Tentar novamente', {type: 'retryAccess'}, true);
+        return;
+      }
+      if (!allowedState(s)) { discard(); render(focus); return; }
+      const mod = visible().find(m => m.id === s.moduleId);
       const op = mod?.operations.find(o => o.id === s.operationId);
       const heading = element('h3', ({
         modules: 'Escolha um módulo', operations: 'Escolha uma demonstração',
@@ -101,9 +131,12 @@
         executing: 'Simulando…', error: 'Simulação não concluída', result: 'Simulação concluída'
       })[s.stage], area);
       heading.tabIndex = -1;
+      element('p', 'Empresa ativa: ' + access.companyLabel, area, 'sa-context');
       if (mod) element('p', mod.label + (op ? ' · ' + op.label : ''), area, 'sa-context');
       if (s.stage === 'modules') {
-        for (const m of modules) button(area, m.label, {type: 'module', id: m.id});
+        const permitted = visible();
+        if (!permitted.length) element('p', 'Nenhuma demonstração autorizada para esta empresa.', area).setAttribute('role', 'status');
+        for (const m of permitted) button(area, m.label, {type: 'module', id: m.id});
       } else if (s.stage === 'operations') {
         for (const o of mod.operations) button(area, o.label, {type: 'operation', id: o.id}, true);
         button(area, 'Voltar aos módulos', {type: 'back'});
@@ -112,7 +145,7 @@
         element('p', 'Passo ' + (s.step + 1) + ' de ' + op.steps.length, area, 'sa-context');
         const form = element('form', null, area);
         form.noValidate = true;
-        form.addEventListener('submit', event => { event.preventDefault(); act({type: 'next'}); });
+        form.addEventListener('submit', event => { event.preventDefault(); if (area.contains(form)) void act({type: 'next'}); });
         const values = s.answers[current.id];
         if (current.type === 'fields') {
           for (const f of current.fields) field(form, f, values[f.id]);
@@ -158,14 +191,19 @@
       if (focus) heading.focus({preventScroll: true});
       if (focus) root.querySelector('.sa-body').scrollTop = 0;
     }
-    function reset() {
+    function discard() {
       if (pending !== null) { clearTimeout(pending); pending = null; }
-      engine.dispatch({type: 'reset'}); render(false);
+      engine.dispatch({type: 'reset'});
+    }
+    function reset() { access = null; discard(); render(false); }
+    function suspend() { access = null; render(false); }
+    function applyAccess(result) {
+      access = result;
+      if (!allowedState(engine.getState())) discard();
+      render(false);
     }
     render();
-    return Object.freeze({ reset, refresh: () => {
-      if (engine.getState().stage !== renderedStage) render(false);
-    } });
+    return Object.freeze({ reset, suspend, applyAccess });
   }
   globalThis.SAGAS_INTERFACE_FLUXOS = Object.freeze({ mount });
 })();

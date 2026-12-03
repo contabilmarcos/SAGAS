@@ -23,15 +23,39 @@
 <pre id="results" aria-live="polite">Executando...</pre>
 <script src="../assistente/motor-fluxos.js"></script>
 <script src="../assistente/fluxos/demonstracao.js"></script>
+<script src="../assistente/api.js"></script>
+<script src="../assistente/permissoes.js"></script>
 <script src="../assistente/interface-fluxos.js"></script>
 <script src="../assistente/assistente.js"></script>
+<script>
+// Ponte inteiramente fictícia, sem rede ou credenciais.
+function fixtureBridge(isAuthenticated, config = {}) {
+  const user = () => config.userId || 'usuario-ficticio';
+  const company = () => document.querySelector('#companySelect').value;
+  const permissions = ['core.user.read','accounting.entry.read','purchasing.receipt.read','payroll.read','financial.payable.read'];
+  return {
+    readContext: () => isAuthenticated() ? {userId:user(), companyId:company(), apiScope:'fixture'} : null,
+    request: async (path, options) => {
+      if (options.method !== 'GET' || options.cache !== 'no-store' || options.authRedirect !== false) throw Error('Contrato inválido');
+      config.requests?.push(path);
+      if (config.failure) throw Object.assign(Error('Falha fictícia'), {status:config.failure});
+      if (path === '/api/auth/me' && options.company === false)
+        return {user:{id:user()},companies:[{id:company(),code:company(),legal_name:'Empresa fictícia'}]};
+      if (path === '/api/auth/permissions' && options.company === true)
+        return {permissions:config.permissions || permissions};
+      throw Error('Endpoint não permitido na fixture');
+    },
+    onExpired: () => config.expire?.()
+  };
+}
+</script>
 <script>
 (async () => {
   const $ = selector => document.querySelector(selector);
   const app = $('#app'), company = $('#companySelect');
   let authenticated = false, erpClicks = 0, passed = 0;
   $('#erp-action').addEventListener('click', () => erpClicks++);
-  const auth = { isAuthenticated: () => authenticated };
+  const auth = fixtureBridge(() => authenticated);
   const tick = () => new Promise(resolve => setTimeout(resolve, 0));
   const check = (condition, label) => {
     if (!condition) throw new Error(label);

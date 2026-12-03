@@ -78,7 +78,7 @@ Após aprovação explícita, conferir checks, integrar e verificar hospedagem e
 
 ## 03/12/2026 — Etapa 02: motor de fluxos guiados
 
-**Status: PR #5 integrado e publicado; aceite final pendente por divergência de cache.** Branch `feat/assistente-etapa-02`, base `1fb90d762b1e377ce71c8fd90dc2666d36e8db09`.
+**Status final: concluída, integrada, publicada e aceita em 03/12/2026.** PRs #5 e #6. [Aceite final](https://github.com/contabilmarcos/SAGAS/pull/6#issuecomment-7387637498). As pendências históricas abaixo foram encerradas pelo registro de aceite. Branch `feat/assistente-etapa-02`, base `1fb90d762b1e377ce71c8fd90dc2666d36e8db09`.
 
 - Motor independente `assistente/motor-fluxos.js`: registro declarativo, etapas, campos e itens repetíveis, validação, retorno, edição, conferência, confirmação, execução bloqueada e resultado/erro. Identificador de execução impede conclusão tardia de uma confirmação descartada.
 - `assistente/fluxos/demonstracao.js`: cinco módulos, cada qual com exercício idêntico e explicitamente fictício; não representa contratos ou permissões reais.
@@ -97,6 +97,22 @@ Após aprovação explícita, conferir checks, integrar e verificar hospedagem e
 - Branch `fix/assistente-etapa-02-cache`: URLs do CSS e quatro JS do Assistente no index passam a compartilhar uma versão derivada do conteúdo do conjunto. Os arquivos do Assistente e o ERP permanecem idênticos ao merge do PR #5. Script `scripts/versionar-assistente.mjs` gera a versão; o CI rejeita referências desatualizadas e mantém as regressões anteriores. Novos testes: três casos unitários e cenário Chromium com cache HTTP aquecido em servidor local, dados fictícios, sem API real. Resultados pendentes de CI.
 - A cada alteração do Assistente, executar `node scripts/versionar-assistente.mjs --write` e incluir o index no commit; `--check` valida sem escrever. A versão muda se qualquer JS/CSS do diretório mudar. O navegador precisa receber o HTML atualizado pelo menos uma vez; não se alteram políticas de cache do host nem se excluem cookies/armazenamento/sessão. A proteção se aplica aos recursos estáticos do Assistente; futuros carregamentos dinâmicos devem adotar versionamento compatível.
 - Correção aguarda aprovação, testes e merge em PR separado; após publicação, validar no navegador normal, inclusive fluxo guiado e módulos tradicionais. Reversão por descarte da branch ou revert do PR após integração. Etapa 03 permanece bloqueada até aceite final.
+
+### Aceite final e encerramento da Etapa 02
+
+- [PR #6](https://github.com/contabilmarcos/SAGAS/pull/6) integrado no commit `86e0bcd659240e2cd0c965ed0bd4415d86008dc8`; main idêntica ao head testado. [CI final](https://github.com/contabilmarcos/SAGAS/actions/runs/47167771376): 169/169 e 75/75 regressões da folha, 140/140 verificações visuais, 10/10 testes do motor e 3/3 de versionamento (397 verificações contabilizadas), cinco cenários guiados, cinco scripts inline e cache HTTP aquecido aprovados.
+- [GitHub Pages](https://github.com/contabilmarcos/SAGAS/actions/runs/47168781988) publicou com sucesso às 15h01min54s (UTC−03:00). O responsável confirmou abertura normal no navegador habitual, Etapa 02 e cinco módulos, sem janela anônima. [Aceite final](https://github.com/contabilmarcos/SAGAS/pull/6#issuecomment-7387637498). Não houve teste autenticado independente nem intervenção no Worker/D1. Etapa 03 liberada.
+
+## 03/12/2026 — Etapa 03: autenticação e permissões
+
+**Status: implementação proposta na branch `feat/assistente-etapa-03`, em revisão técnica; CI e aceite pendentes.** Base `86e0bcd659240e2cd0c965ed0bd4415d86008dc8`. Não realizar merge ou publicação sem aprovação.
+
+- `assistente/api.js` delega ao cliente api() existente duas consultas GET sem cache: /api/auth/me (sem empresa) e /api/auth/permissions (com empresa). Confere identidade, vínculo e permissões efetivas devolvidas pelo servidor; 401 atual delega a loseSession(), 403, resposta inválida e falha de rede bloqueiam o fluxo. Prazo de 10 segundos; resultados obsoletos são ignorados por geração e contexto. Não envia, copia ou armazena tokens no assistente.
+- `assistente/permissoes.js` usa códigos efetivos existentes e nega operações não mapeadas; os exercícios fictícios utilizam a permissão de leitura de referência de cada módulo. Não implementa autorização de escrita real nem substitui a validação do Worker. O adaptador consulta permissões frescas, não confia no cache de can() da interface tradicional.
+- Shell e interface de fluxos preservam o layout e o motor. Identificam empresa ativa, revalidam ao abrir/reabrir, iniciar e confirmar operação, foco/retorno e a cada 30 s com painel aberto. Durante a validação, dados e ações ficam indisponíveis. Rascunho em memória, isolado por usuário, empresa e escopo da API; descartado quando contexto muda, logout, expiração, acesso revogado ou falha de validação; validade de 15 minutos mantida. Não há retomada após recarga ou troca de empresa/usuário. Minimizar/fechar cancela a autorização pendente sem descartar um rascunho ainda válido.
+- Integração mínima no index: dois novos scripts, ponte de sessão restrita e renovação das sete URLs versionadas. Restante do index, motor de fluxos, CSS, catálogo fictício, Worker, schema, regras de negócio e workflows de produção inalterados.
+- CI de PR mantém as duas suítes de folha, compilação integral dos scripts inline, cinco resoluções e teclado, fluxos guiados, testes unitários do motor, versionamento e cache HTTP aquecido. Acrescenta testes unitários e Chromium de sessão, autorização, revogação, isolamento, falhas e resposta tardia. Executa o versionador --write, verifica ausência de diff e --check. Fixtures fictícias, nenhuma gravação operacional. Clonagem direta indisponível por DNS; implementação via conector. Resultados do CI deverão ser conferidos no PR; não afirmar aprovação antes de sua conclusão. Sem teste autenticado real nem acesso ao Cloudflare.
+- Reversão antes do merge: descartar a branch; depois: reverter o PR e confirmar publicação. Após CI, aprovação, merge/publicação e aceite na hospedagem, iniciar Etapa 04 conforme cronograma.
 
 ## Modelo de registro para próximas etapas
 
