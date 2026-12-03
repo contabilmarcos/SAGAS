@@ -78,7 +78,7 @@ Após aprovação explícita, conferir checks, integrar e verificar hospedagem e
 
 ## 03/12/2026 — Etapa 02: motor de fluxos guiados
 
-**Status: implementação proposta, aguardando CI, revisão e aprovação; não integrada.** Branch `feat/assistente-etapa-02`, base `1fb90d762b1e377ce71c8fd90dc2666d36e8db09`.
+**Status: PR #5 integrado e publicado; aceite final pendente por divergência de cache.** Branch `feat/assistente-etapa-02`, base `1fb90d762b1e377ce71c8fd90dc2666d36e8db09`.
 
 - Motor independente `assistente/motor-fluxos.js`: registro declarativo, etapas, campos e itens repetíveis, validação, retorno, edição, conferência, confirmação, execução bloqueada e resultado/erro. Identificador de execução impede conclusão tardia de uma confirmação descartada.
 - `assistente/fluxos/demonstracao.js`: cinco módulos, cada qual com exercício idêntico e explicitamente fictício; não representa contratos ou permissões reais.
@@ -88,6 +88,15 @@ Após aprovação explícita, conferir checks, integrar e verificar hospedagem e
 - Testes previstos no CI do PR: dez testes unitários do motor; fixture real com cinco resoluções, 140 verificações anteriores e teclado; novo teste guiado em cinco resoluções; sintaxe dos arquivos e de todos os scripts inline do index; as mesmas suítes de configuração/conferência da folha (169 e 75 testes na etapa anterior). Nenhum resultado novo presumido antes da execução.
 - Reversão: descartar a branch ou, após aprovação e integração, reverter o PR. Sem deploy manual e sem alterações no D1. Preview do frontend depende da hospedagem. Validação autenticada e aceite humano ainda pendentes.
 - Só iniciar Etapa 03 após aprovação, merge, CI e validação de integração/publicação aplicável; reconciliar este registro com resultados e PR efetivos.
+
+### Integração, publicação e correção de cache
+
+- Aprovação do responsável e merge do [PR #5](https://github.com/contabilmarcos/SAGAS/pull/5), commit `aedae566f9c665b09c43ce9526c0bc815acf86e5`. [CI do PR](https://github.com/contabilmarcos/SAGAS/actions/runs/47164096726): 169/169 e 75/75 testes de folha, 140/140 verificações visuais e teclado, 10/10 do motor, cinco cenários guiados e cinco scripts inline compilados. Main idêntica ao head testado.
+- Pós-merge: [configuração](https://github.com/contabilmarcos/SAGAS/actions/runs/47166231576) e [conferência](https://github.com/contabilmarcos/SAGAS/actions/runs/47166231547) aprovadas. [GitHub Pages](https://github.com/contabilmarcos/SAGAS/actions/runs/47166230096) publicou o merge às 14h47min10s (UTC−03:00). Nenhum deploy do Worker ou alteração do D1.
+- Responsável confirmou abertura da Etapa 02 em janela anônima; navegador normal continuava exibindo a Etapa 01. Evidência compatível com cache de HTML ou recursos estáticos, sem diagnóstico direto dos cabeçalhos HTTP da sessão do usuário. Solicitou correção antes do aceite final.
+- Branch `fix/assistente-etapa-02-cache`: URLs do CSS e quatro JS do Assistente no index passam a compartilhar uma versão derivada do conteúdo do conjunto. Os arquivos do Assistente e o ERP permanecem idênticos ao merge do PR #5. Script `scripts/versionar-assistente.mjs` gera a versão; o CI rejeita referências desatualizadas e mantém as regressões anteriores. Novos testes: três casos unitários e cenário Chromium com cache HTTP aquecido em servidor local, dados fictícios, sem API real. Resultados pendentes de CI.
+- A cada alteração do Assistente, executar `node scripts/versionar-assistente.mjs --write` e incluir o index no commit; `--check` valida sem escrever. A versão muda se qualquer JS/CSS do diretório mudar. O navegador precisa receber o HTML atualizado pelo menos uma vez; não se alteram políticas de cache do host nem se excluem cookies/armazenamento/sessão. A proteção se aplica aos recursos estáticos do Assistente; futuros carregamentos dinâmicos devem adotar versionamento compatível.
+- Correção aguarda aprovação, testes e merge em PR separado; após publicação, validar no navegador normal, inclusive fluxo guiado e módulos tradicionais. Reversão por descarte da branch ou revert do PR após integração. Etapa 03 permanece bloqueada até aceite final.
 
 ## Modelo de registro para próximas etapas
 
