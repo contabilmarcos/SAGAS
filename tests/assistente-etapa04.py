@@ -19,9 +19,17 @@ const paths={
  '/api/cost-centers':{cost_centers:[]}
 };
 let writes=0, previews=0, failWrite=false, changed=false, saved=null, oldAPI=false;
+let pauseAuth=false,waiters=[],permissionReads=0,revokeBeforePost=false;
+const releaseAuth=()=>{pauseAuth=false;waiters.splice(0).forEach(resolve=>resolve());};
 const cents=v=>Math.round(Number(String(v).replace(',','.'))*100);
 bridge.request=async (path,options)=>{
- if(path.startsWith('/api/auth/'))return base(path,options);
+ if(path.startsWith('/api/auth/')){
+   if(path==='/api/auth/permissions'){
+     permissionReads++;
+     if(pauseAuth)await new Promise(resolve=>waiters.push(resolve));
+   }
+   return base(path,options);
+ }
  if(options.company!==true||options.cache!=='no-store'||options.authRedirect!==false)throw Error('Contrato inválido');
  if(options.method==='GET' && paths[path])return paths[path];
  if(path==='/api/purchase-invoices/preview'&&options.method==='POST'){
@@ -34,6 +42,10 @@ bridge.request=async (path,options)=>{
    const sub=items.reduce((n,i)=>n+i.total_cents,0),total=sub+cents(b.freight);
    const installments=b.installments?b.installments.map((p,i)=>({no:i+1,due_date:p.due_date,amount_cents:cents(p.amount)})):[{no:1,due_date:b.due_date,amount_cents:total}];
    if(installments.some(p=>!(p.amount_cents>0))||installments.reduce((n,p)=>n+p.amount_cents,0)!==total)throw Error('Parcelas inválidas');
+   if(revokeBeforePost){
+     revokeBeforePost=false;pauseAuth=true;config.permissions=['purchasing.receipt.read'];
+     window.dispatchEvent(new Event('focus'));
+   }
    return {preview:{...b,supplier_code:'F001',supplier_name:'Fornecedor fictício',movement_type_code:'01',movement_type_name:'Compra fictícia',
      total_cents:total,items_subtotal_cents:sub,freight_cents:cents(b.freight),items,installments,
      generate_financial:true,stock_effect:'IN',accounting_lines:[{side:'D',account_code:'1.01',amount_cents:total},{side:'C',account_code:'2.01',amount_cents:total}],
@@ -62,7 +74,7 @@ for path in ['motor-fluxos.js','fluxos/demonstracao.js','fluxos/notas-fiscais.js
     html=html.replace(marker,'<script>'+(ROOT/'assistente'/path).read_text(encoding='utf-8')+'</script>')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or None)
-    for mode in ['success','revoked','uncertain','changed','cancel','company','old-api']:
+    for mode in ['success','revoked','uncertain','changed','cancel','company','old-api','revoked-before-post']:
         page=browser.new_page(viewport={'width':390,'height':844})
         errors=[];network=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
@@ -89,6 +101,23 @@ with sync_playwright() as p:
         field('document_number').fill('FICTICIO-123')
         field('series').fill('1')
         field('freight').fill('0,00')
+        if mode=='success':
+            # O campo pesquisável e o cursor não são destruídos pela renovação.
+            search=page.get_by_role('searchbox',name='Pesquisar Fornecedor',exact=True)
+            search.fill('F001')
+            search.focus()
+            page.evaluate("""() => {
+              window.searchNode=document.activeElement;searchNode.setSelectionRange(2,2);
+              pauseAuth=true;window.beforeReads=permissionReads;
+              window.dispatchEvent(new Event('focus'));
+            }""")
+            page.wait_for_function('waiters.length === 1')
+            expect(search).to_have_value('F001')
+            expect(search).to_be_focused()
+            assert page.evaluate('searchNode === document.activeElement && searchNode.selectionStart === 2')
+            page.evaluate("async ()=>{releaseAuth();await new Promise(r=>setTimeout(r,0));}")
+            assert page.evaluate('searchNode === document.activeElement && searchNode.selectionStart === 2')
+            expect(search).to_have_value('F001')
         act('next')
         field('product_id',0).select_option('P')
         expect(field('unit',0)).to_have_value('UN')
@@ -115,8 +144,25 @@ with sync_playwright() as p:
             expect(page.locator('.sa-flow')).to_contain_text('Estoque')
             assert page.evaluate('writes')==0
             if mode=='revoked':
-                page.evaluate("config.permissions=['purchasing.receipt.read']")
+                # A confirmação aguarda o check de rotina em curso; revogação
+                # não pode autorizar nem a prévia nem a gravação.
+                page.evaluate("""() => {
+                  pauseAuth=true;window.beforePreviews=previews;
+                  window.dispatchEvent(new Event('focus'));
+                }""")
+                page.wait_for_function('waiters.length === 1')
                 act('confirm')
+                assert page.evaluate('writes===0 && previews===beforePreviews')
+                page.evaluate("config.permissions=['purchasing.receipt.read'];releaseAuth()")
+                expect(page.locator('[data-sa-flow=module]')).to_be_visible()
+            elif mode=='revoked-before-post':
+                # Revalidação adicional entre prévia e POST: bloquear o envio
+                # mesmo após a confirmação explícita anterior.
+                page.evaluate('revokeBeforePost=true')
+                act('confirm')
+                page.wait_for_function('waiters.length === 1')
+                assert page.evaluate('writes===0')
+                page.evaluate('releaseAuth()')
                 expect(page.locator('[data-sa-flow=module]')).to_be_visible()
             elif mode=='cancel':
                 act('cancel')
@@ -142,7 +188,7 @@ with sync_playwright() as p:
                     expect(page.locator('.sa-flow')).to_contain_text('Nota localizada')
                 expect(page.locator('.sa-flow')).to_contain_text('NF-000001')
                 assert page.evaluate('writes')==1
-        if mode in ['revoked','cancel','company','old-api']:assert page.evaluate('writes')==0
+        if mode in ['revoked','cancel','company','old-api','revoked-before-post']:assert page.evaluate('writes')==0
         assert not errors and not network,(mode,errors,network)
         print(mode+': OK; somente API fictícia',flush=True)
         page.close()
