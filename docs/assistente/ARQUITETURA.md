@@ -1,6 +1,6 @@
 # Assistente Operacional SAGAS — Arquitetura
 
-**Etapa 00 | 03/12/2026 | desenho de referência, ainda não implementado.**
+**Desenho de referência da Etapa 00 | 03/12/2026.** A implementação incremental começa na Etapa 01; o estado de aprovação e integração consta no histórico e cronograma.
 
 ## 1. Base existente
 
@@ -35,6 +35,8 @@ A nova interface será um componente independente do frontend. A API existente c
       tests/                        # adicionar testes do assistente aqui
 
 Esta árvore é uma proposta incremental, não um compromisso de criar todos os arquivos vazios na Etapa 01. Nomes, formato de módulos e subdivisões poderão ser refinados com justificativa documentada. Preferir tecnologias já usadas pelo projeto; não introduzir framework, build ou dependência sem necessidade demonstrada. Carregar fluxos sob demanda quando compatível com a publicação atual.
+
+Na entrega da Etapa 01, existem apenas `assistente.js` e `assistente.css` no diretório do assistente. O `index.html` carrega ambos e chama `window.SAGAS_ASSISTENTE.mount({isAuthenticated: ...})`, passando somente uma função booleana baseada na sessão existente, sem transferir credenciais. O painel lateral usa `dialog.show()` (não modal), e a tela completa usa `dialog.showModal()`; ambos preservam o workspace. A etapa não realiza chamadas de API, gravação ou persistência. Os arquivos restantes serão criados nas etapas previstas. Os testes de interface isolada ficam em `tests/assistente-etapa01.*`, com um workflow exclusivo de PR, sem publicação.
 
 ## 3. Camadas e contratos
 
