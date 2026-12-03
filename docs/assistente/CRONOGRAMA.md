@@ -2,10 +2,10 @@
 
 **Atualizado em 03/12/2026.** Etapas sequenciais aprovadas. Não são datas prometidas; cada etapa é uma entrega revisável e deve ser concluída antes de avançar. Os status refletem fatos verificáveis no GitHub.
 
-| Etapa | Conversa sugerida | Entrega / critério de aceite | Status inicial |
+| Etapa | Conversa sugerida | Entrega / critério de aceite | Status |
 | --- | --- | --- | --- |
-| 00 | Planejamento e diretrizes gerais | Quatro documentos de referência revisados, registrados e integrados à main após aprovação. | Em revisão |
-| 01 | Estrutura visual do assistente | Launcher autenticado, painel lateral, tela completa, minimizar/fechar; visual SAGAS, teclado e responsividade; sem escrita real; preservar ERP e testar carregamento. | Pendente |
+| 00 | Planejamento e diretrizes gerais | Quatro documentos de referência revisados, registrados e integrados à main após aprovação. | Integrada ([PR #2](https://github.com/contabilmarcos/SAGAS/pull/2)) |
+| 01 | Estrutura visual do assistente | Launcher autenticado, painel lateral, tela completa, minimizar/fechar; visual SAGAS, teclado e responsividade; sem escrita real; preservar ERP e testar carregamento. | Em revisão — testes isolados aprovados; checks do PR, aprovação e verificação de integração pendentes |
 | 02 | Motor de fluxos guiados | Registro de módulos/ações, passos, formulários, múltiplos itens, retorno/edição/cancelamento/conferência, estado de erro e política de rascunho; testes de transição. | Pendente |
 | 03 | Autenticação e permissões | Adaptador da sessão/API atual, empresa ativa, ações autorizadas, logout e expiração; testes de isolamento e permissão negada. | Pendente |
 | 04 | Lançamento de notas fiscais | Fluxo completo dos campos reais do ERP, pesquisas, itens, totais, conferência, gravação pela API existente e identificação do documento; validar integrações e duplicidade. | Pendente |
@@ -34,12 +34,12 @@
 - PR revisado e aprovado, merge e publicação (quando aplicáveis) confirmados; sem gravações de teste no D1 de produção.
 - Histórico e cronograma coerentes com o estado do GitHub.
 
-## Próxima conversa após aprovação e merge da Etapa 00
+## Próxima conversa após aprovação, merge e verificação da Etapa 01
 
-Título: **01 — Estrutura visual do Assistente SAGAS**
+Título: **02 — Motor de fluxos guiados do Assistente SAGAS**
 
 Mensagem:
 
-> Inicie a Etapa 01 — Estrutura visual do Assistente Operacional SAGAS. Consulte contabilmarcos/SAGAS, na branch main, e leia todos os documentos de docs/assistente. Verifique o histórico, implemente exclusivamente esta etapa em uma branch separada, preserve o layout e as funcionalidades do ERP, faça os testes pertinentes e abra um pull request para minha revisão. Não faça merge nem publique sem minha aprovação. Ao final, atualize a documentação e informe como iniciar a Etapa 02.
+> Inicie a Etapa 02 — Motor de fluxos guiados do Assistente Operacional SAGAS. Acesse contabilmarcos/SAGAS na branch main e leia integralmente os quatro documentos em docs/assistente. Confirme a aprovação, integração e verificações da Etapa 01 no GitHub e registre sua conclusão. Siga as diretrizes, arquitetura e cronograma aprovados. Implemente exclusivamente a Etapa 02 em uma branch separada, mantendo a estrutura visual, layout e funcionalidades existentes. Use arquivos independentes, testes de transição e dados fictícios, sem gravação operacional real. Atualize a documentação e abra um Pull Request para minha aprovação. Não realize merge ou publicação sem autorização. Ao final, informe como iniciar a Etapa 03 em nova conversa.
 
 Para as próximas conversas, substituir o número e título da etapa conforme esta tabela. Não presumir que uma etapa foi concluída apenas porque a conversa anterior terminou.
