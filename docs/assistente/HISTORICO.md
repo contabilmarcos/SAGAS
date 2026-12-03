@@ -37,7 +37,7 @@ Etapa 01 iniciada em nova conversa, conforme o cronograma, com a integração an
 
 ## 03/12/2026 — Etapa 01: estrutura visual
 
-**Status: em revisão, sem merge nem publicação autorizada.** Branch `feat/assistente-etapa-01`, base `f285f2d27a843715c0a88c295116fea614f41394`. [Comparação com a main](https://github.com/contabilmarcos/SAGAS/compare/main...feat/assistente-etapa-01). Commits de interface `ce114fd`, estilos `89ae490`, integração `40eab3b`; testes e CI nos commits subsequentes.
+**Status: em revisão pelo [PR #3](https://github.com/contabilmarcos/SAGAS/pull/3), sem merge nem publicação autorizada.** Branch `feat/assistente-etapa-01`, base `f285f2d27a843715c0a88c295116fea614f41394`. [Comparação com a main](https://github.com/contabilmarcos/SAGAS/compare/main...feat/assistente-etapa-01). Commits de interface `ce114fd`, estilos `89ae490`, integração `40eab3b`; testes e CI nos commits subsequentes.
 
 ### Entrega e decisões
 
