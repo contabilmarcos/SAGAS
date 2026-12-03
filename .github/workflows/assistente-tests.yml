@@ -24,6 +24,25 @@ jobs:
           node-version: '22'
       - name: Verificar sintaxe do assistente
         run: node --check assistente/assistente.js
+      - name: Validar integração e sintaxe de todos os scripts do index
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {Script} from 'node:vm';
+          const html = readFileSync('index.html', 'utf8');
+          const css = '<link rel="stylesheet" href="assistente/assistente.css">';
+          const js = '<script src="assistente/assistente.js"></script>';
+          const mount = '<script>window.SAGAS_ASSISTENTE?.mount({isAuthenticated:()=>Boolean(S.token&&S.user&&S.companyId)});</script>';
+          for (const marker of [css, js, mount]) {
+            assert.equal(html.split(marker).length, 2, 'Integração deve ocorrer exatamente uma vez');
+          }
+          assert.ok(html.indexOf(css) < html.indexOf('</head>'), 'CSS deve estar no head principal');
+          assert.ok(html.trimEnd().endsWith(js + '\n' + mount + '\n</body>\n</html>'), 'Scripts devem estar no body principal, após todos os módulos');
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].filter(x => x[1].trim());
+          for (const x of scripts) new Script(x[1]);
+          console.log('Scripts inline verificados: ' + scripts.length);
+          NODE
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
