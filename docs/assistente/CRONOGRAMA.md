@@ -6,8 +6,8 @@
 | --- | --- | --- | --- |
 | 00 | Planejamento e diretrizes gerais | Quatro documentos de referência revisados, registrados e integrados à main após aprovação. | Integrada ([PR #2](https://github.com/contabilmarcos/SAGAS/pull/2)) |
 | 01 | Estrutura visual do assistente | Launcher autenticado, painel lateral, tela completa, minimizar/fechar; visual SAGAS, teclado e responsividade; sem escrita real; preservar ERP e testar carregamento. | Concluída e aceita ([PR #3](https://github.com/contabilmarcos/SAGAS/pull/3), [PR #4 e aceite final](https://github.com/contabilmarcos/SAGAS/pull/4#issuecomment-7386438331); 384 verificações aprovadas) |
-| 02 | Motor de fluxos guiados | Registro de módulos/ações, passos, formulários, múltiplos itens, retorno/edição/cancelamento/conferência, estado de erro e política de rascunho; testes de transição. | PR #5 integrado e publicado; correção de cache em revisão na branch fix/assistente-etapa-02-cache; aceite final pendente |
-| 03 | Autenticação e permissões | Adaptador da sessão/API atual, empresa ativa, ações autorizadas, logout e expiração; testes de isolamento e permissão negada. | Pendente |
+| 02 | Motor de fluxos guiados | Registro de módulos/ações, passos, formulários, múltiplos itens, retorno/edição/cancelamento/conferência, estado de erro e política de rascunho; testes de transição. | Concluída, integrada, publicada e aceita ([PR #5](https://github.com/contabilmarcos/SAGAS/pull/5), [PR #6 e aceite final](https://github.com/contabilmarcos/SAGAS/pull/6#issuecomment-7387637498); 397 verificações aprovadas e cenários complementares) |
+| 03 | Autenticação e permissões | Adaptador da sessão/API atual, empresa ativa, ações autorizadas, logout e expiração; testes de isolamento e permissão negada. | Em revisão técnica na branch `feat/assistente-etapa-03`; CI, aprovação, integração e aceite pendentes |
 | 04 | Lançamento de notas fiscais | Fluxo completo dos campos reais do ERP, pesquisas, itens, totais, conferência, gravação pela API existente e identificação do documento; validar integrações e duplicidade. | Pendente |
 | 05 | Lançamentos contábeis | Criação de lote quando autorizada e lançamento por partidas, débitos/créditos, período, conta, CC, histórico e conferência; testes de integridade e permissões. | Pendente |
 | 06 | Consultas contábeis | Consulta de lançamentos, balancete e razão com os filtros, critérios e permissões existentes; resultados dentro do chat. | Pendente |
@@ -34,10 +34,10 @@
 - PR revisado e aprovado, merge e publicação (quando aplicáveis) confirmados; sem gravações de teste no D1 de produção.
 - Histórico e cronograma coerentes com o estado do GitHub.
 
-## Próxima conversa após aprovação, merge e verificação da Etapa 02
+## Próxima conversa após aprovação, merge, publicação e aceite da Etapa 03
 
-Título: **03 — Autenticação e permissões do Assistente SAGAS**
+Título: **04 — Lançamento de notas fiscais pelo Assistente SAGAS**
 
-> Inicie a Etapa 03 — Autenticação e permissões do Assistente Operacional SAGAS. Acesse contabilmarcos/SAGAS na branch main e leia integralmente os quatro documentos em docs/assistente. Confirme o PR, merge, testes e aceite final da Etapa 02 e reconcilie HISTORICO.md e CRONOGRAMA.md. Implemente exclusivamente a Etapa 03 em branch separada: adaptador da sessão/API existente, empresa ativa, ações autorizadas, logout e expiração, revalidação e isolamento de rascunho por usuário e empresa. Não copie tokens, não implemente operações reais nem grave dados de produção. Preserve o motor, a estrutura visual, os módulos tradicionais e todos os testes de regressão, inclusive a sintaxe integral do index.html. Use dados fictícios, execute os testes, atualize a documentação e abra PR para aprovação, sem merge ou publicação antecipada. Ao final, informe como iniciar a Etapa 04 em nova conversa.
+> Inicie a Etapa 04 — Lançamento de notas fiscais do Assistente Operacional SAGAS. Acesse contabilmarcos/SAGAS na branch main e leia integralmente os quatro documentos em docs/assistente. Confirme o PR, merge, publicação, CI e aceite final da Etapa 03; reconcilie HISTORICO.md e CRONOGRAMA.md. Implemente exclusivamente a Etapa 04 em branch separada: inventarie formulário e endpoints atuais de notas fiscais; use sessão, empresa ativa e permissões reais de leitura e gravação; reutilize cadastros, regras, API, itens, totais, parcelas e efeitos de integração; exija confirmação explícita e revalidação antes de gravar, previna duplicidade e trate falha ambígua. Use dados fictícios em testes isolados, sem gravações de produção. Preserve layout, fluxos, segurança, versionamento estático e regressões anteriores; execute o versionador --write e --check, teste integralmente os scripts do index, atualize os documentos e abra PR para aprovação. Não faça merge ou publicação antecipada. Ao final, informe como iniciar a Etapa 05.
 
 Não presumir conclusão de uma etapa apenas porque a conversa terminou.

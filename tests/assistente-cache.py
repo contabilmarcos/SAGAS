@@ -11,12 +11,12 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 index = (ROOT / 'index.html').read_text(encoding='utf-8')
 refs = re.findall(r'(?:src|href)="(assistente/[^"]+)"', index)
-assert len(refs) == 5 and all(re.search(r'\?v=[0-9a-f]{20}$', r) for r in refs)
+assert len(refs) == 7 and all(re.search(r'\?v=[0-9a-f]{20}$', r) for r in refs)
 assert len({urlsplit(r).query for r in refs}) == 1
 assets = {'/' + r: (ROOT / urlsplit(r).path).read_bytes() for r in refs}
 fixture = (ROOT / 'tests/assistente-etapa01.html').read_text(encoding='utf-8')
 fixture = fixture.split('<script>\n(async () => {')[0] + """<script>
-SAGAS_ASSISTENTE.mount({isAuthenticated: () => true});
+SAGAS_ASSISTENTE.mount(fixtureBridge(() => true));
 document.querySelector('#app').classList.remove('hidden');
 </script></body></html>"""
 for ref in refs:
@@ -81,13 +81,13 @@ try:
         # Mesmo contexto e cache, mas novo HTML com URLs versionadas do index real.
         page.goto(origin + '/updated')
         page.locator('.sa-launcher').click()
-        expect(page.locator('.sa-stage')).to_have_text('Etapa 02 · Fluxos de demonstração')
+        expect(page.locator('.sa-stage')).to_have_text('Etapa 03 · Autenticação e permissões')
         expect(page.locator('[data-sa-flow=module]')).to_have_count(5)
         expect(page.locator('.sa-launcher')).to_be_hidden()
         assert all(hits[path] == 1 for path in assets), hits
         assert hits['/assistente/assistente.js'] == 1 and hits['/assistente/assistente.css'] == 1, hits
         assert not errors and not external, (errors, external)
-        print('Cache HTTP aquecido confirmado: CSS/JS antigos reutilizados, 5 URLs novas carregadas e Etapa 02 aberta; sem erros ou HTTP externo.')
+        print('Cache HTTP aquecido confirmado: CSS/JS antigos reutilizados, 7 URLs novas carregadas e Etapa 03 aberta; sem erros ou HTTP externo.')
         browser.close()
 finally:
     server.shutdown()

@@ -43,6 +43,6 @@ test('index real corresponde à versão calculada e não contém URLs antigas do
   const version = releaseVersion();
   assert.equal(versionedHtml(html, version), html);
   const refs = [...html.matchAll(/(?:src|href)="(assistente\/[^"]+)"/g)];
-  assert.equal(refs.length, 5);
+  assert.equal(refs.length, 7);
   for (const [,ref] of refs) assert.ok(ref.endsWith('?v=' + version), ref);
 });

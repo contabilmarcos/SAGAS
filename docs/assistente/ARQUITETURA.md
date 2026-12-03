@@ -52,6 +52,14 @@ O HTML publicado referencia CSS/JS do Assistente com uma versão comum `?v=...`,
 
 Após modificar arquivos do Assistente, executar `node scripts/versionar-assistente.mjs --write` e incluir o index no commit. O CI executa `--check`, valida unicidade, posição e sintaxe integral dos scripts, além do teste de cache aquecido. Incluir novas referências estáticas no mesmo mecanismo; para importações dinâmicas, definir estratégia equivalente antes de uso. O script não é carregado no navegador.
 
+### Incremento da Etapa 03
+
+A ponte explícita no final do index passa somente `readContext()` (IDs de usuário e empresa e escopo da API), `request(path, options)` (delegação a api()) e `onExpired()` (delegação a loseSession()). Nenhum token adicional, autenticação paralela ou persistência. `api.js` valida /api/auth/me e /api/auth/permissions, em sequência e sem cache, com limite de 10 segundos. Só aceita o resultado do contexto/geração atual. O backend continua autoridade; o adaptador não concede autorização de gravação.
+
+`permissoes.js` mapeia somente o exercício fictício de cada módulo a um código de leitura real: Administração/core.user.read, Contabilidade/accounting.entry.read, Notas e Estoque/purchasing.receipt.read, Folha/payroll.read, Financeiro/financial.payable.read. Módulos sem exercício autorizado ficam ocultos; operações desconhecidas são negadas. Etapa 04 e seguintes devem inventariar todos os códigos exigidos para cada operação real, sem reaproveitar permissões de leitura para gravar.
+
+Rascunhos continuam exclusivamente em memória. O contexto inclui usuário, empresa e escopo da API. Mudança de contexto, logout, 401, revogação da permissão ativa, falha de acesso e recarga descartam rascunhos. Abertura, reabertura, início e confirmação da operação, foco/retorno e intervalo de 30 segundos enquanto aberto revalidam acesso. Durante a consulta os dados ficam ocultos. Nenhuma escrita nesta etapa; os cenários usam APIs simuladas. As sete referências estáticas compartilham a versão calculada pelo script existente.
+
 ## 3. Camadas e contratos
 
 | Camada | Responsabilidade |

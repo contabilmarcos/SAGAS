@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'tests/assistente-etapa01.*'
       - 'tests/assistente-etapa02.*'
+      - 'tests/assistente-etapa03.*'
       - 'tests/assistente-cache.*'
       - 'scripts/versionar-assistente.mjs'
       - '.github/workflows/assistente-tests.yml'
@@ -31,10 +32,14 @@ jobs:
           node --check assistente/motor-fluxos.js
           node --check assistente/fluxos/demonstracao.js
           node --check assistente/interface-fluxos.js
+          node --check assistente/api.js
+          node --check assistente/permissoes.js
       - name: Testar motor de fluxos sem API
-        run: node --test tests/assistente-etapa02.test.mjs
+        run: node --test tests/assistente-etapa02.test.mjs tests/assistente-etapa03.test.mjs
       - name: Conferir versão dos recursos estáticos do assistente
         run: |
+          node scripts/versionar-assistente.mjs --write
+          git diff --exit-code -- index.html
           node scripts/versionar-assistente.mjs --check
           node --test tests/assistente-cache.test.mjs
       - name: Validar integração e sintaxe de todos os scripts do index
@@ -48,10 +53,12 @@ jobs:
           const html = readFileSync('index.html', 'utf8');
           const css = '<link rel="stylesheet" href="assistente/assistente.css' + version + '">';
           const js = '<script src="assistente/assistente.js' + version + '"></script>';
-          const mount = '<script>window.SAGAS_ASSISTENTE?.mount({isAuthenticated:()=>Boolean(S.token&&S.user&&S.companyId)});</script>';
+          const mount = '<script>window.SAGAS_ASSISTENTE?.mount({readContext:()=>S.token&&S.user?.id&&S.companyId&&S.api?{userId:S.user.id,companyId:S.companyId,apiScope:S.api}:null,request:(path,options)=>api(path,options),onExpired:()=>loseSession("Seu acesso foi encerrado. Entre novamente.")});</script>';
           const flowScripts = [
             '<script src="assistente/motor-fluxos.js' + version + '"></script>',
             '<script src="assistente/fluxos/demonstracao.js' + version + '"></script>',
+            '<script src="assistente/api.js' + version + '"></script>',
+            '<script src="assistente/permissoes.js' + version + '"></script>',
             '<script src="assistente/interface-fluxos.js' + version + '"></script>'
           ];
           for (const marker of [css, ...flowScripts, js, mount]) {
@@ -74,6 +81,8 @@ jobs:
         run: python tests/assistente-etapa01.py
       - name: Testar navegação guiada e isolamento do rascunho
         run: python tests/assistente-etapa02.py
+      - name: Testar autorização, revalidação e isolamento por usuário e empresa
+        run: python tests/assistente-etapa03.py
       - name: Testar atualização com cache HTTP aquecido
         run: python tests/assistente-cache.py
   regressao-folha:

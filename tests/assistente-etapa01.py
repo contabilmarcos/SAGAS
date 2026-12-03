@@ -10,6 +10,7 @@ css = (ROOT / 'assistente/assistente.css').read_text(encoding='utf-8')
 html = fixture.replace('<link rel="stylesheet" href="../assistente/assistente.css">',
                        '<style>' + css + '</style>')
 for path in ['assistente/motor-fluxos.js', 'assistente/fluxos/demonstracao.js',
+             'assistente/api.js', 'assistente/permissoes.js',
              'assistente/interface-fluxos.js', 'assistente/assistente.js']:
     marker = '<script src="../' + path + '"></script>'
     assert html.count(marker) == 1, path
