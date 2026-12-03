@@ -6,12 +6,14 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 fixture = (ROOT / 'tests/assistente-etapa01.html').read_text(encoding='utf-8')
 css = (ROOT / 'assistente/assistente.css').read_text(encoding='utf-8')
-js = (ROOT / 'assistente/assistente.js').read_text(encoding='utf-8')
 # Inserir os arquivos reais na fixture torna a execucao independente de rede.
 html = fixture.replace('<link rel="stylesheet" href="../assistente/assistente.css">',
-                       '<style>' + css + '</style>').replace(
-                       '<script src="../assistente/assistente.js"></script>',
-                       '<script>' + js + '</script>')
+                       '<style>' + css + '</style>')
+for path in ['assistente/motor-fluxos.js', 'assistente/fluxos/demonstracao.js',
+             'assistente/interface-fluxos.js', 'assistente/assistente.js']:
+    marker = '<script src="../' + path + '"></script>'
+    assert html.count(marker) == 1, path
+    html = html.replace(marker, '<script>' + (ROOT / path).read_text(encoding='utf-8') + '</script>')
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or None)
     for width, height in [(1440, 900), (768, 1024), (390, 844), (320, 568), (844, 390)]:

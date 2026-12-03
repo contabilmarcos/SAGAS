@@ -7,6 +7,7 @@ on:
       - 'assistente/**'
       - 'index.html'
       - 'tests/assistente-etapa01.*'
+      - 'tests/assistente-etapa02.*'
       - '.github/workflows/assistente-tests.yml'
 
 permissions:
@@ -23,7 +24,13 @@ jobs:
         with:
           node-version: '22'
       - name: Verificar sintaxe do assistente
-        run: node --check assistente/assistente.js
+        run: |
+          node --check assistente/assistente.js
+          node --check assistente/motor-fluxos.js
+          node --check assistente/fluxos/demonstracao.js
+          node --check assistente/interface-fluxos.js
+      - name: Testar motor de fluxos sem API
+        run: node --test tests/assistente-etapa02.test.mjs
       - name: Validar integração e sintaxe de todos os scripts do index
         run: |
           node --input-type=module <<'NODE'
@@ -34,11 +41,16 @@ jobs:
           const css = '<link rel="stylesheet" href="assistente/assistente.css">';
           const js = '<script src="assistente/assistente.js"></script>';
           const mount = '<script>window.SAGAS_ASSISTENTE?.mount({isAuthenticated:()=>Boolean(S.token&&S.user&&S.companyId)});</script>';
-          for (const marker of [css, js, mount]) {
+          const flowScripts = [
+            '<script src="assistente/motor-fluxos.js"></script>',
+            '<script src="assistente/fluxos/demonstracao.js"></script>',
+            '<script src="assistente/interface-fluxos.js"></script>'
+          ];
+          for (const marker of [css, ...flowScripts, js, mount]) {
             assert.equal(html.split(marker).length, 2, 'Integração deve ocorrer exatamente uma vez');
           }
           assert.ok(html.indexOf(css) < html.indexOf('</head>'), 'CSS deve estar no head principal');
-          assert.ok(html.trimEnd().endsWith(js + '\n' + mount + '\n</body>\n</html>'), 'Scripts devem estar no body principal, após todos os módulos');
+          assert.ok(html.trimEnd().endsWith([...flowScripts, js, mount, '</body>', '</html>'].join('\n')), 'Scripts devem estar no body principal, após todos os módulos');
           const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].filter(x => x[1].trim());
           for (const x of scripts) new Script(x[1]);
           console.log('Scripts inline verificados: ' + scripts.length);
@@ -52,3 +64,59 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Testar interface, responsividade e teclado
         run: python tests/assistente-etapa01.py
+      - name: Testar navegação guiada e isolamento do rascunho
+        run: python tests/assistente-etapa02.py
+  regressao-folha:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sintaxe dos módulos de configuração da folha
+        run: |
+          node --check sagas-payroll-designer127.js
+          node --check sagas-payroll-sql128.js
+          node --check sagas-payroll-formulas129.js
+          node --check sagas-payroll-provision-catalog132.js
+          node --check sagas-payroll-provision-catalog132-ui.js
+          node --check sagas-payroll-engine133.js
+          node --check sagas-payroll-engine134.js
+          node --check sagas-payroll-projection135.js
+          node --check sagas-payroll-ledger136.js
+          node --check sagas-payroll-monthly137.js
+          node --check sagas-payroll-basic-history138.js
+          node --check sagas-payroll-simple141.js
+          node --check sagas-payroll-reversal141.js
+          node --check sagas-payroll-simple141-ui.js
+          node --check sagas-payroll-engine133-ui.js
+          node --check sagas-payroll-formulas129-ui.js
+          node --check sagas-payroll-designer127-ui.js
+          node --check SAGAS_worker.js
+      - name: Regressão de configuração da folha (suíte anterior)
+        run: node --test tests/payroll-designer-v127.test.mjs tests/payroll-sql-v128.test.mjs tests/payroll-formulas-v129.test.mjs tests/payroll-models-v130.test.mjs tests/payroll-event-save-ui-v131.test.mjs tests/payroll-provision-catalog-v132.test.mjs tests/payroll-engine-v133.test.mjs tests/payroll-engine-v134.test.mjs tests/payroll-projection-v135.test.mjs tests/payroll-ledger-v136.test.mjs tests/payroll-monthly-v137.test.mjs tests/payroll-monthly-worker-v137.test.mjs tests/payroll-basic-history-v138.test.mjs tests/payroll-monthly-error-v139.test.mjs tests/payroll-simple-v141.test.mjs tests/payroll-simple-integration-v141.test.mjs
+      - name: Sintaxe dos módulos de conferência da folha
+        run: |
+          node --check sagas-payroll-closing69.js
+          node --check sagas-payroll-provisions42.js
+          node --check sagas-payroll-provisions43.js
+          node --check sagas-payroll-provisions42-ui.js
+          node --check sagas-payroll-provisions43-ui.js
+          node --check SAGAS_worker.js
+          node --check sagas-payroll-thirteenth70.js
+          node --check sagas-payroll-thirteenth70-ui.js
+          node --check sagas-payroll-thirteenth71.js
+          node --check sagas-payroll-thirteenth71-ui.js
+          node --check sagas-payroll-thirteenth111.js
+          node --check sagas-payroll-thirteenth111-ui.js
+          node --check sagas-payroll-thirteenth112.js
+          node --check sagas-payroll-thirteenth112-ui.js
+          node --check sagas-payroll-thirteenth-audit113.js
+          node --check sagas-payroll-thirteenth-audit113-ui.js
+          node --check sagas-payroll-termination114.js
+          node --check sagas-payroll-termination114-ui.js
+          node --check sagas-payroll-termination115.js
+          node --check sagas-payroll-termination115-ui.js
+      - name: Regressão de conferência da folha (suíte anterior)
+        run: node --test tests/payroll-closing-v107.test.mjs tests/payroll-provisions-v108.test.mjs tests/payroll-thirteenth-v109.test.mjs tests/payroll-thirteenth-runs-v110.test.mjs tests/payroll-thirteenth-integration-v111.test.mjs tests/payroll-thirteenth-settlement-v112.test.mjs tests/payroll-thirteenth-audit-v113.test.mjs tests/payroll-termination-v114.test.mjs tests/payroll-termination-v115.test.mjs

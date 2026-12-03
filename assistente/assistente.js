@@ -1,4 +1,4 @@
-/* Assistente Operacional SAGAS — Etapa 01: somente interface. */
+/* Assistente Operacional SAGAS — shell visual e ciclo de vida. */
 (() => {
   'use strict';
   let mounted = false;
@@ -59,6 +59,7 @@
     let mode = 'minimized';
     let preferred = 'side';
     let companyValue = company.value;
+    let flow = null;
 
     function allowed() {
       try {
@@ -83,12 +84,16 @@
       const changedCompany = companyValue !== company.value;
       companyValue = company.value;
       root.hidden = !authenticated;
-      if (!authenticated || changedCompany) minimize({ reset: true, restoreFocus: false });
+      if (!authenticated || changedCompany) {
+        flow?.reset();
+        minimize({ reset: true, restoreFocus: false });
+      }
       return authenticated;
     }
 
     function open(next) {
       if (!sync()) return;
+      flow?.refresh();
       if (dialog.open) dialog.close();
       mode = preferred = next;
       dialog.dataset.mode = next;
@@ -123,6 +128,10 @@
     new MutationObserver(sync).observe(app, { attributes: true, attributeFilter: ['class'] });
     new MutationObserver(sync).observe(company, { childList: true });
     company.addEventListener('change', sync);
+    // Sem dependências da Etapa 02, preservar a prévia visual da Etapa 01.
+    if (window.SAGAS_MOTOR_FLUXOS && window.SAGAS_FLUXOS_DEMO && window.SAGAS_INTERFACE_FLUXOS) {
+      flow = window.SAGAS_INTERFACE_FLUXOS.mount(root, { guard: () => sync() && dialog.open });
+    }
     sync();
   }
 

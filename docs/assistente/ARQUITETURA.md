@@ -36,7 +36,15 @@ A nova interface será um componente independente do frontend. A API existente c
 
 Esta árvore é uma proposta incremental, não um compromisso de criar todos os arquivos vazios na Etapa 01. Nomes, formato de módulos e subdivisões poderão ser refinados com justificativa documentada. Preferir tecnologias já usadas pelo projeto; não introduzir framework, build ou dependência sem necessidade demonstrada. Carregar fluxos sob demanda quando compatível com a publicação atual.
 
-Na entrega da Etapa 01, existem apenas `assistente.js` e `assistente.css` no diretório do assistente. O `index.html` carrega ambos e chama `window.SAGAS_ASSISTENTE.mount({isAuthenticated: ...})`, passando somente uma função booleana baseada na sessão existente, sem transferir credenciais. O painel lateral usa `dialog.show()` (não modal), e a tela completa usa `dialog.showModal()`; ambos preservam o workspace. A etapa não realiza chamadas de API, gravação ou persistência. Os arquivos restantes serão criados nas etapas previstas. Os testes de interface isolada ficam em `tests/assistente-etapa01.*`, com um workflow exclusivo de PR, sem publicação.
+Na entrega da Etapa 01, existiam apenas `assistente.js` e `assistente.css` no diretório do assistente. O `index.html` carrega ambos e chama `window.SAGAS_ASSISTENTE.mount({isAuthenticated: ...})`, passando somente uma função booleana baseada na sessão existente, sem transferir credenciais. O painel lateral usa `dialog.show()` (não modal), e a tela completa usa `dialog.showModal()`; ambos preservam o workspace. A etapa não realiza chamadas de API, gravação ou persistência. Os arquivos restantes serão criados nas etapas previstas. Os testes de interface isolada ficam em `tests/assistente-etapa01.*`, com um workflow exclusivo de PR, sem publicação.
+
+### Incremento da Etapa 02
+
+O motor `motor-fluxos.js` recebe um catálogo declarativo de módulos/operações/etapas e fornece `getModules()`, `getState()` e `dispatch(action)`. Os snapshots são cópias; os estados são modules, operations, collect, review, executing, error e result. Os campos de demonstração são texto limitado, seleção fixa e inteiro limitado; etapas podem conter formulários ou listas repetíveis. Não há cálculos de negócio. Dependências reais entre campos e respectivos contratos serão especificados nos fluxos reais, sem inventar regras.
+
+`fluxos/demonstracao.js` contém exclusivamente exercícios fictícios para as cinco áreas. `interface-fluxos.js` adapta o motor à bolha do shell e simula resultado local sem I/O. Os scripts são carregados antes do shell, no final do body principal. O shell conserva os modos visuais e chama reset em mudança de empresa ou perda de sessão detectada. A confirmação é exclusivamente de simulação; não há executor operacional.
+
+Rascunho em memória, validade de 15 minutos por inatividade, checada ao interagir ou reabrir; retomável ao minimizar/fechar, não ao recarregar. Cancelamento, sucesso, troca de empresa e perda de sessão detectada descartam o conteúdo. Nenhum localStorage/sessionStorage, token ou dado cadastral novo. A identificação explícita de usuário/empresa e permissões, revalidação e adaptador API ficam para Etapa 03; o booleano do shell não é controle de autorização. Ações reais permanecem indisponíveis.
 
 ## 3. Camadas e contratos
 
