@@ -11,6 +11,11 @@
     ['financeiro/exercicio', 'financial.payable.read']
   ]);
   function can(access, moduleId, operationId) {
+    if (moduleId === 'notas-estoque' && operationId === 'lancar-nota') {
+      const required = globalThis.SAGAS_NOTAS_FISCAIS?.permissions;
+      return access?.status === 'ready' && Array.isArray(required) && required.length > 0 &&
+        Array.isArray(access.permissions) && required.every(code => access.permissions.includes(code));
+    }
     const code = rules.get(moduleId + '/' + operationId);
     return access?.status === 'ready' && Boolean(code) &&
       Array.isArray(access.permissions) && access.permissions.includes(code);

@@ -16,7 +16,7 @@
       ['text', 'select', 'integer'].includes(f.type) &&
       (f.type !== 'select' || unique(f.options)) &&
       (f.type !== 'integer' || (Number.isSafeInteger(f.min) && Number.isSafeInteger(f.max) && f.min <= f.max)) &&
-      (f.type !== 'text' || (Number.isSafeInteger(f.maxLength) && f.maxLength > 0 && f.maxLength <= 200)));
+      (f.type !== 'text' || (Number.isSafeInteger(f.maxLength) && f.maxLength > 0 && f.maxLength <= 2000)));
     if (!unique(modules) || !modules.every(m => unique(m.operations) && m.operations.every(o =>
       unique(o.steps) && o.steps.every(s => ['fields', 'items'].includes(s.type) && validFields(s.fields) &&
         (s.type !== 'items' || (Number.isSafeInteger(s.maxItems) && s.maxItems >= 1 && s.maxItems <= 100))))))
@@ -40,7 +40,7 @@
     const validateFields = (fields, values) => {
       for (const field of fields) {
         const value = values[field.id];
-        if (!value.trim()) return 'Preencha: ' + field.label + '.';
+        if (!value.trim()) { if (field.optional === true) continue; return 'Preencha: ' + field.label + '.'; }
         if (field.type === 'text' && value.length > field.maxLength) return 'Texto muito longo: ' + field.label + '.';
         if (field.type === 'select' && !field.options.some(o => o.id === value)) return 'Seleção inválida: ' + field.label + '.';
         if (field.type === 'integer' && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) ||
@@ -109,9 +109,14 @@
           const field = current.fields.find(f => f.id === action.id);
           const target = type === 'field' && current.type === 'fields' ? values :
             type === 'itemField' && current.type === 'items' && Number.isInteger(action.index) ? values[action.index] : null;
-          if (field && target && own(target, field.id) && typeof action.value === 'string' && action.value.length <= 200) {
+          if (field && target && own(target, field.id) && typeof action.value === 'string' && action.value.length <= 2000) {
             target[field.id] = action.value; state.error = ''; touch();
           }
+        } else if (type === 'clearFollowing') {
+          // Descartar passos dependentes quando o fluxo de domínio muda parâmetros.
+          for (const later of operation().steps.slice(state.step + 1))
+            state.answers[later.id] = later.type === 'items' ? [blank(later.fields)] : blank(later.fields);
+          state.error = ''; touch();
         } else if (type === 'addItem' && current.type === 'items' && values.length < current.maxItems) {
           values.push(blank(current.fields)); state.error = ''; touch();
         } else if (type === 'removeItem' && current.type === 'items' && values.length > 1 &&

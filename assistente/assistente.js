@@ -3,9 +3,9 @@
   'use strict';
   let mounted = false;
 
-  function mount({ readContext, request, onExpired } = {}) {
+  function mount({ readContext, request, onExpired, onInvoiceSaved = () => {} } = {}) {
     if (mounted || !window.SAGAS_ASSISTENTE_API || !window.SAGAS_ASSISTENTE_PERMISSOES ||
-        !window.SAGAS_MOTOR_FLUXOS || !window.SAGAS_FLUXOS_DEMO || !window.SAGAS_INTERFACE_FLUXOS) return;
+        !window.SAGAS_MOTOR_FLUXOS || !window.SAGAS_FLUXOS_DEMO || !window.SAGAS_NOTAS_FISCAIS || !window.SAGAS_INTERFACE_FLUXOS) return;
     if ([readContext, request, onExpired].some(fn => typeof fn !== 'function')) return;
     const security = window.SAGAS_ASSISTENTE_API.createSession({ readContext, request, onExpired });
     const app = document.getElementById('app');
@@ -64,7 +64,9 @@
     let companyValue = company.value;
     let flow = null, lastContext = null, inFlight = null, loggingOut = false;
 
+    let operationEpoch = 0;
     function invalidate() {
+      operationEpoch++;
       security.invalidate();
       inFlight = null;
       flow?.reset();
@@ -174,8 +176,31 @@
       }
     });
     setInterval(recheck, 30000);
+    // Delegação autenticada com contexto fixado antes de cada requisição.
+    // Nunca repetir POST, nem expirar a sessão de um usuário/contexto posterior.
+    async function requestFor(expected, path, options) {
+      if (!sync() || !dialog.open || expected !== security.contextKey())
+        throw Error('Sessão ou empresa alterada.');
+      const epoch = operationEpoch;
+      const current = () => operationEpoch === epoch && expected === security.contextKey();
+      const controller = new AbortController();
+      let timer;
+      try {
+        const deadline = new Promise((_, reject) => {
+          timer = setTimeout(() => { controller.abort(); reject(Error('Tempo de resposta esgotado.')); }, 30000);
+        });
+        const result = await Promise.race([request(path, {...options, signal: controller.signal}), deadline]);
+        if (!current()) throw Error('Resposta de outro contexto descartada.');
+        return result;
+      } catch (e) {
+        if (current() && e?.status === 401) { invalidate(); onExpired(); }
+        throw e;
+      } finally { clearTimeout(timer); }
+    }
     flow = window.SAGAS_INTERFACE_FLUXOS.mount(root, {
-      guard: () => sync() && dialog.open, verify: refreshAccess
+      guard: () => sync() && dialog.open, verify: refreshAccess,
+      contextKey: security.contextKey, requestFor,
+      onSaved: expected => { if (expected === security.contextKey()) onInvoiceSaved(); }
     });
     sync();
   }

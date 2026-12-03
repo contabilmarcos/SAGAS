@@ -3879,7 +3879,8 @@ async function getPurchaseInvoice(env,companyId,id){
   };
 }
 
-async function createPurchaseInvoice(env,request,auth,companyId,body){
+async function createPurchaseInvoice(env,request,auth,companyId,body,{previewOnly=false}={}){
+  const reviewRequested=previewOnly||Object.prototype.hasOwnProperty.call(body,'assistant_review');
   await requirePermission(env,auth.user.id,companyId,'purchasing.receipt.manage');
 
   const supplier=await purchaseEntity(env,'purchase_suppliers',required(body.supplier_id,'fornecedor'),companyId);
@@ -3895,6 +3896,9 @@ async function createPurchaseInvoice(env,request,auth,companyId,body){
   const entryDate=isoDate(body.entry_date||issueDate,'data de entrada');
   const doc=cleanText(body.document_number,120);
   const series=cleanText(body.series,40);
+  if(reviewRequested&&!doc)throw new HttpError(400,'Informe o número da Nota Fiscal.','VALIDATION_ERROR');
+  if(reviewRequested&&!previewOnly&&!/^[a-f0-9]{64}$/.test(String(body.assistant_review||'')))
+    throw new HttpError(409,'Conferência da Nota Fiscal inválida.','INVOICE_REVIEW_CHANGED');
 
   if(doc){
     const dup=await env.DB.prepare(`
@@ -3906,6 +3910,7 @@ async function createPurchaseInvoice(env,request,auth,companyId,body){
   }
 
   const rawItems=Array.isArray(body.items)?body.items:[];
+  if(reviewRequested&&rawItems.length>100)throw new HttpError(400,'Informe até 100 itens no Assistente.','VALIDATION_ERROR');
   if(!rawItems.length)throw new HttpError(400,'Informe ao menos um item da Nota Fiscal.','VALIDATION_ERROR');
 
   const valid=[];
@@ -3915,7 +3920,9 @@ async function createPurchaseInvoice(env,request,auth,companyId,body){
     if(!product.active)throw new HttpError(409,`O item ${product.code} está inativo.`,'INACTIVE_PRODUCT');
 
     const q=qtyToMilli(raw.quantity,'quantidade');
+    if(reviewRequested&&(!Number.isSafeInteger(q)||q<=0))throw new HttpError(400,'Quantidade inválida.','VALIDATION_ERROR');
     const unitPrice=moneyToCents(raw.unit_price);
+    if(reviewRequested&&!Number.isSafeInteger(unitPrice))throw new HttpError(400,'Valor unitário inválido.','VALIDATION_ERROR');
     if(unitPrice<0)throw new HttpError(400,'Valor unitário inválido.','VALIDATION_ERROR');
 
     let natureId=cleanText(raw.budget_nature_id,80)||null;
@@ -3952,6 +3959,8 @@ async function createPurchaseInvoice(env,request,auth,companyId,body){
   const freightCents=moneyToCents(body.freight||0);
   if(freightCents<0)throw new HttpError(400,'Valor de frete inválido.','VALIDATION_ERROR');
   const totalCents=itemsSubtotal+freightCents;
+  if(reviewRequested&&(!Number.isSafeInteger(totalCents)||!Number.isSafeInteger(freightCents)))
+    throw new HttpError(400,'Valor total fora do limite.','VALIDATION_ERROR');
   if(totalCents<=0)throw new HttpError(409,'A Nota Fiscal não possui valor.','INVALID_AMOUNT');
 
   let eventId=movementType.accounting_event_id||null;
@@ -3981,6 +3990,23 @@ async function createPurchaseInvoice(env,request,auth,companyId,body){
   const finalDue=installments[0].due_date;
   const stmts=[];
   let payableMeta=null,journalMeta=null;
+  let reviewLines=[];
+  const stockByProduct=new Map();
+  if(movementType.stock_effect!=='NONE'){
+    const sign=movementType.stock_effect==='OUT'?-1:1;
+    for(const {oi,q} of valid){
+      if(oi.item_type!=='PRODUCT')continue;
+      const previous=stockByProduct.get(oi.product_id);
+      const delta=(previous?.quantity_milli||0)+q*sign;
+      stockByProduct.set(oi.product_id,{product_id:oi.product_id,product_code:oi.product_code,quantity_milli:delta});
+    }
+    for(const movement of stockByProduct.values()){
+      const bal=await env.DB.prepare('SELECT quantity_milli FROM product_stock_balances WHERE company_id=? AND product_id=?')
+        .bind(companyId,movement.product_id).first();
+      if(movement.quantity_milli<0&&Number(bal?.quantity_milli||0)<-movement.quantity_milli)
+        throw new HttpError(409,'Saldo insuficiente para movimentar '+movement.product_code+'.','INSUFFICIENT_STOCK');
+    }
+  }
 
   // Cada parcela é um título financeiro próprio, inclusive com vencimento editável.
   // Primeiro título preserva source_id=id para compatibilidade com notas antigas.
@@ -4030,16 +4056,51 @@ async function createPurchaseInvoice(env,request,auth,companyId,body){
     });
     stmts.push(...built.stmts);
     journalMeta={id:built.entryId};
+    if(reviewRequested){
+      const accounts=new Map();
+      for(const line of lines){
+        if(!accounts.has(line.account_id))accounts.set(line.account_id,await assertCompanyEntity(env,'accounts',line.account_id,companyId));
+        reviewLines.push({side:line.side,account_id:line.account_id,account_code:accounts.get(line.account_id).code,
+          amount_cents:moneyToCents(line.amount),branch_id:line.branch_id||branchId||null,
+          cost_center_id:line.cost_center_id||null,history_template_id:line.history_template_id||null,
+          history_complement:line.history_complement||null});
+      }
+    }
   }
 
+  if(reviewRequested){
+    // Mesmos dados normalizados e cálculos da criação; não executar o batch na prévia.
+    const preview={
+      supplier_id:supplier.id,supplier_code:supplier.code,supplier_name:supplier.name,
+      movement_type_id:movementType.id,movement_type_code:movementType.code,movement_type_name:movementType.name,
+      branch_id:branchId,document_number:doc,series:series||'',issue_date:issueDate,entry_date:entryDate,
+      notes:cleanText(body.notes,2000),accounting_event_id:eventId,accounting_batch_id:batchId,
+      items_subtotal_cents:itemsSubtotal,freight_cents:freightCents,total_cents:totalCents,
+      generate_financial:Boolean(movementType.generate_financial),stock_effect:movementType.stock_effect,
+      items:valid.map(({oi,q})=>({product_id:oi.product_id,product_code:oi.product_code,description:oi.description,
+        item_type:oi.item_type,quantity_milli:q,unit:oi.unit,unit_price_cents:oi.unit_price_cents,
+        total_cents:oi.total_cents,budget_nature_id:oi.budget_nature_id,cost_center_id:oi.cost_center_id})),
+      installments,accounting_lines:reviewLines,stock:[...stockByProduct.values()]
+    };
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([companyId,auth.user.id,preview])));
+    const review_token=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+    if(previewOnly)return {...preview,review_token};
+    if(body.assistant_review!==review_token)
+      throw new HttpError(409,'Os dados ou efeitos da Nota Fiscal mudaram. Faça nova conferência.','INVOICE_REVIEW_CHANGED');
+  }
+
+  // A guarda no INSERT impede duplicidade concorrente mesmo se a numeração mudar.
   stmts.unshift(env.DB.prepare(`
     INSERT INTO purchase_invoices
       (id,company_id,number,supplier_id,branch_id,movement_type_id,issue_date,entry_date,document_number,series,due_date,
        freight_cents,total_cents,notes,accounting_event_id,accounting_batch_id,generate_financial,stock_effect,
        financial_payable_id,journal_entry_id,status,created_by)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'POSTED',?)
+    VALUES (?,?,CASE WHEN ?<>'' AND EXISTS(
+      SELECT 1 FROM purchase_invoices WHERE company_id=? AND supplier_id=?
+        AND COALESCE(document_number,'')=? AND COALESCE(series,'')=?
+    ) THEN NULL ELSE ? END,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'POSTED',?)
   `).bind(
-    id,companyId,number,supplier.id,branchId,movementType.id,issueDate,entryDate,doc,series,finalDue,
+    id,companyId,doc||'',companyId,supplier.id,doc||'',series||'',number,supplier.id,branchId,movementType.id,issueDate,entryDate,doc,series,finalDue,
     freightCents,totalCents,cleanText(body.notes,2000),eventId,batchId,movementType.generate_financial?1:0,movementType.stock_effect,
     payableMeta?.id||null,journalMeta?.id||null,auth.user.id
   ));
@@ -4057,12 +4118,6 @@ async function createPurchaseInvoice(env,request,auth,companyId,body){
     if(oi.item_type==='PRODUCT'&&movementType.stock_effect!=='NONE'){
       const sign=movementType.stock_effect==='OUT'?-1:1;
       const delta=q*sign;
-      const bal=await env.DB.prepare(`SELECT id,quantity_milli FROM product_stock_balances WHERE company_id=? AND product_id=?`).bind(companyId,oi.product_id).first();
-      if(sign<0&&Number(bal?.quantity_milli||0)<q){
-        throw new HttpError(409,`Saldo insuficiente para movimentar ${oi.description}.`,'INSUFFICIENT_STOCK');
-      }
-      if(bal)stmts.push(env.DB.prepare(`UPDATE product_stock_balances SET quantity_milli=quantity_milli+?,updated_at=CURRENT_TIMESTAMP WHERE id=?`).bind(delta,bal.id));
-      else if(sign>0)stmts.push(env.DB.prepare(`INSERT INTO product_stock_balances (id,company_id,product_id,quantity_milli) VALUES (?,?,?,?)`).bind(uuid(),companyId,oi.product_id,q));
       stmts.push(env.DB.prepare(`
         INSERT INTO product_stock_movements
           (id,company_id,product_id,movement_date,movement_type,quantity_milli,source_type,source_id)
@@ -4071,6 +4126,21 @@ async function createPurchaseInvoice(env,request,auth,companyId,body){
     }
   }
 
+  // Uma atualização por produto. A guarda NOT NULL reverte o batch se
+  // outra operação consumir o saldo entre a conferência e a gravação.
+  for(const m of stockByProduct.values()){
+    const delta=m.quantity_milli;
+    stmts.push(env.DB.prepare(`
+      INSERT INTO product_stock_balances(id,company_id,product_id,quantity_milli)
+      VALUES (?,?,?,CASE WHEN ?<0 AND NOT EXISTS(
+        SELECT 1 FROM product_stock_balances WHERE company_id=? AND product_id=?
+      ) THEN NULL ELSE ? END)
+      ON CONFLICT(company_id,product_id) DO UPDATE SET
+        quantity_milli=CASE WHEN excluded.quantity_milli<0 AND quantity_milli+excluded.quantity_milli<0
+          THEN NULL ELSE quantity_milli+excluded.quantity_milli END,
+        updated_at=CURRENT_TIMESTAMP
+    `).bind(uuid(),companyId,m.product_id,delta,companyId,m.product_id,delta));
+  }
   await env.DB.batch(stmts);
 
   if(payableMeta)await audit(env,{companyId,userId:auth.user.id,action:'CREATE',entity:'financial_payable',entityId:payableMeta.id,after:{source:'PURCHASE_INVOICE',invoice:number},request});
@@ -10909,6 +10979,9 @@ async function route(request, env) {
   if(method==="GET"&&path==="/api/purchase-invoices"){
     await requirePermission(env,auth.user.id,companyId,"purchasing.receipt.read");
     return ok({invoices:await listPurchaseInvoices(env,companyId)});
+  }
+  if(method==="POST"&&path==="/api/purchase-invoices/preview"){
+    return ok({preview:await createPurchaseInvoice(env,request,auth,companyId,await readJson(request),{previewOnly:true})});
   }
   if(method==="POST"&&path==="/api/purchase-invoices"){
     return ok({invoice:await createPurchaseInvoice(env,request,auth,companyId,await readJson(request))},201);
