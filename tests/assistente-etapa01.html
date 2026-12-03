@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teste isolado do Assistente SAGAS</title>
+<link rel="stylesheet" href="../assistente/assistente.css">
+<style>
+  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial,sans-serif}
+  .hidden{display:none!important}#app{height:100%;background:#f6f8fb;padding:16px}
+  #help{position:fixed;right:16px;bottom:15px;width:42px;height:42px;z-index:90}
+  #modal{position:fixed;inset:25%;z-index:100;background:#fff}
+</style>
+</head>
+<body>
+<div id="app" class="hidden">
+  <button id="erp-action" type="button">Ação fictícia do ERP</button>
+  <select id="companySelect"><option value="A">Empresa A</option><option value="B">Empresa B</option></select>
+  <button id="help" type="button">?</button>
+  <div id="modal" class="hidden">Modal fictício</div>
+</div>
+<pre id="results" aria-live="polite">Executando...</pre>
+<script src="../assistente/assistente.js"></script>
+<script>
+(async () => {
+  const $ = selector => document.querySelector(selector);
+  const app = $('#app'), company = $('#companySelect');
+  let authenticated = false, erpClicks = 0, passed = 0;
+  $('#erp-action').addEventListener('click', () => erpClicks++);
+  const auth = { isAuthenticated: () => authenticated };
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  const check = (condition, label) => {
+    if (!condition) throw new Error(label);
+    passed++;
+    console.log('PASS: ' + label);
+  };
+  const withinViewport = el => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left >= -1 && r.top >= -1 &&
+      r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+  };
+  try {
+    SAGAS_ASSISTENTE.mount(auth);
+    SAGAS_ASSISTENTE.mount(auth);
+    const root = $('#sagas-assistente'), launcher = $('.sa-launcher'), dialog = $('#sa-dialog');
+    const action = name => $('[data-sa-action="' + name + '"]');
+    check(document.querySelectorAll('#sagas-assistente').length === 1, 'montagem unica');
+    check(root.hidden && !dialog.open, 'oculto antes do login');
+    launcher.click();
+    check(!dialog.open, 'clique sem sessao nao abre');
+    app.classList.remove('hidden'); await tick();
+    check(root.hidden, 'ERP visivel sem sessao nao libera');
+    app.classList.add('hidden'); await tick();
+    authenticated = true; app.classList.remove('hidden'); await tick();
+    check(!root.hidden && !launcher.hidden && withinViewport(launcher), 'launcher apos login');
+    check(launcher.getBoundingClientRect().right <= $('#help').getBoundingClientRect().left, 'sem sobrepor ajuda');
+    launcher.click();
+    check(dialog.open && dialog.dataset.mode === 'side' && !dialog.matches(':modal'), 'painel lateral nao modal');
+    check(withinViewport(dialog) && dialog.clientHeight > 0, 'painel dentro da janela');
+    check(withinViewport(action('close')), 'controle de fechamento visivel');
+    check(document.activeElement.id === 'sa-title', 'foco inicial');
+    check(launcher.hidden && launcher.getAttribute('aria-expanded') === 'true', 'estado expandido');
+    $('#erp-action').focus();
+    check(document.activeElement.id === 'erp-action', 'ERP continua acessivel no painel');
+    $('#erp-action').click(); check(erpClicks === 1, 'evento original preservado');
+    action('expand').click();
+    check(dialog.open && dialog.dataset.mode === 'full' && dialog.matches(':modal'), 'tela completa modal');
+    const r = dialog.getBoundingClientRect();
+    check(Math.abs(r.width - innerWidth) <= 1 && Math.abs(r.height - innerHeight) <= 1, 'tela completa ocupa a janela');
+    $('#erp-action').focus(); check(dialog.contains(document.activeElement), 'foco protegido no modo completo');
+    check(action('expand').getAttribute('aria-label') === 'Voltar ao painel lateral', 'rotulo de restauracao');
+    action('expand').click();
+    check(dialog.dataset.mode === 'side' && !dialog.matches(':modal'), 'restauracao lateral');
+    action('expand').click(); action('minimize').click();
+    check(!dialog.open && !launcher.hidden && document.activeElement === launcher, 'minimizar restaura foco');
+    launcher.click(); check(dialog.dataset.mode === 'full', 'minimizar preserva modo');
+    action('close').click(); launcher.click();
+    check(dialog.dataset.mode === 'side', 'fechar reinicia modo');
+    const esc = new KeyboardEvent('keydown', { key:'Escape', bubbles:true, cancelable:true });
+    action('close').dispatchEvent(esc);
+    check(!dialog.open && esc.defaultPrevented && document.activeElement === launcher, 'Escape minimiza e restaura foco');
+    launcher.click(); action('expand').click();
+    company.value = 'B'; company.dispatchEvent(new Event('change', { bubbles:true }));
+    check(!dialog.open && !root.hidden, 'troca de empresa fecha');
+    launcher.click(); check(dialog.dataset.mode === 'side', 'troca de empresa reinicia modo');
+    company.innerHTML = '<option value="C">Empresa C</option>'; await tick();
+    check(!dialog.open && !root.hidden, 'troca automatica fecha');
+    launcher.click(); action('expand').click();
+    authenticated = false; app.classList.add('hidden'); await tick();
+    check(root.hidden && !dialog.open && !dialog.matches(':modal'), 'logout ou expiracao fecha e oculta');
+    authenticated = true; app.classList.remove('hidden'); await tick();
+    launcher.click(); check(dialog.dataset.mode === 'side', 'novo login reinicia modo');
+    action('close').click();
+    check(!dialog.open && !launcher.hidden, 'ERP retorna ao estado inicial');
+    $('#results').textContent = 'PASS: ' + passed;
+    document.documentElement.dataset.result = 'pass';
+  } catch (error) {
+    $('#results').textContent = 'FAIL: ' + error.message;
+    document.documentElement.dataset.result = 'fail';
+    console.error(error);
+  }
+})();
+</script>
+</body>
+</html>
