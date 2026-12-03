@@ -120,3 +120,7 @@
 #sagas-assistente .sa-summary dd { margin: 0 0 6px; overflow-wrap: anywhere; }
 #sagas-assistente .sa-error { color: #9e2727; font-weight: 600; }
 #sagas-assistente .sa-error:empty { margin: 0; }
+
+/* Etapa 04 — campos de notas fiscais, restritos ao Assistente. */
+#sagas-assistente .sa-field textarea { display:block;width:100%;min-height:72px;resize:vertical;margin-top:4px;padding:8px;border:1px solid #9ba8bc;border-radius:6px;font:inherit;font-weight:400; }
+#sagas-assistente .sa-flow button:disabled { opacity:.6;cursor:wait; }

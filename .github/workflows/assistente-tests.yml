@@ -9,6 +9,8 @@ on:
       - 'tests/assistente-etapa01.*'
       - 'tests/assistente-etapa02.*'
       - 'tests/assistente-etapa03.*'
+      - 'tests/assistente-etapa04.*'
+      - 'SAGAS_worker.js'
       - 'tests/assistente-cache.*'
       - 'scripts/versionar-assistente.mjs'
       - '.github/workflows/assistente-tests.yml'
@@ -31,11 +33,12 @@ jobs:
           node --check assistente/assistente.js
           node --check assistente/motor-fluxos.js
           node --check assistente/fluxos/demonstracao.js
+          node --check assistente/fluxos/notas-fiscais.js
           node --check assistente/interface-fluxos.js
           node --check assistente/api.js
           node --check assistente/permissoes.js
       - name: Testar motor de fluxos sem API
-        run: node --test tests/assistente-etapa02.test.mjs tests/assistente-etapa03.test.mjs
+        run: node --test tests/assistente-etapa02.test.mjs tests/assistente-etapa03.test.mjs tests/assistente-etapa04.test.mjs
       - name: Conferir versão dos recursos estáticos do assistente
         run: |
           node scripts/versionar-assistente.mjs --write
@@ -53,10 +56,11 @@ jobs:
           const html = readFileSync('index.html', 'utf8');
           const css = '<link rel="stylesheet" href="assistente/assistente.css' + version + '">';
           const js = '<script src="assistente/assistente.js' + version + '"></script>';
-          const mount = '<script>window.SAGAS_ASSISTENTE?.mount({readContext:()=>S.token&&S.user?.id&&S.companyId&&S.api?{userId:S.user.id,companyId:S.companyId,apiScope:S.api}:null,request:(path,options)=>api(path,options),onExpired:()=>loseSession("Seu acesso foi encerrado. Entre novamente.")});</script>';
+          const mount = '<script>window.SAGAS_ASSISTENTE?.mount({readContext:()=>S.token&&S.user?.id&&S.companyId&&S.api?{userId:S.user.id,companyId:S.companyId,apiScope:S.api}:null,request:(path,options)=>api(path,options),onExpired:()=>loseSession("Seu acesso foi encerrado. Entre novamente."),onInvoiceSaved:()=>{S.cache.purchaseInvoices=null;S.cache.batches=null;S.cache.financialPayables=null;}});</script>';
           const flowScripts = [
             '<script src="assistente/motor-fluxos.js' + version + '"></script>',
             '<script src="assistente/fluxos/demonstracao.js' + version + '"></script>',
+            '<script src="assistente/fluxos/notas-fiscais.js' + version + '"></script>',
             '<script src="assistente/api.js' + version + '"></script>',
             '<script src="assistente/permissoes.js' + version + '"></script>',
             '<script src="assistente/interface-fluxos.js' + version + '"></script>'
@@ -83,6 +87,8 @@ jobs:
         run: python tests/assistente-etapa02.py
       - name: Testar autorização, revalidação e isolamento por usuário e empresa
         run: python tests/assistente-etapa03.py
+      - name: Testar lançamento de nota, revisão e falhas com API fictícia
+        run: python tests/assistente-etapa04.py
       - name: Testar atualização com cache HTTP aquecido
         run: python tests/assistente-cache.py
   regressao-folha:

@@ -1,8 +1,9 @@
 /* Renderização dos fluxos dentro da estrutura visual da Etapa 01. */
 (() => {
   'use strict';
-  function mount(root, { guard, verify }) {
-    const engine = globalThis.SAGAS_MOTOR_FLUXOS.createEngine(globalThis.SAGAS_FLUXOS_DEMO.getModules());
+  function mount(root, { guard, verify, contextKey, requestFor, onSaved }) {
+    const notes = globalThis.SAGAS_NOTAS_FISCAIS;
+    const engine = globalThis.SAGAS_MOTOR_FLUXOS.createEngine(notes.register(globalThis.SAGAS_FLUXOS_DEMO.getModules()));
     const modules = engine.getModules();
     const policy = globalThis.SAGAS_ASSISTENTE_PERMISSOES;
     let access = null;
@@ -16,16 +17,18 @@
     const stageLabel = root.querySelector('.sa-stage');
     const bubble = root.querySelector('.sa-bubble');
     const status = root.querySelector('.sa-status');
-    stageLabel.textContent = 'Etapa 03 · Autenticação e permissões';
-    root.querySelector('#sa-description').textContent = 'Navegue pelos fluxos autorizados da empresa ativa usando somente dados fictícios.';
+    stageLabel.textContent = 'Etapa 04 · Lançamento de notas fiscais';
+    root.querySelector('#sa-description').textContent = 'Escolha uma operação autorizada da empresa ativa. Exercícios são fictícios; o lançamento de notas fiscais é real.';
     bubble.lastElementChild.remove();
-    status.textContent = 'Simulação local. Nenhum dado é gravado no SAGAS.';
+    status.textContent = 'Exercícios não gravam dados. Notas fiscais reais exigem conferência e confirmação.';
     const area = document.createElement('section');
     area.className = 'sa-flow';
     bubble.append(area);
     let renderedStage = '';
     let errorText;
     let pending = null;
+    const invoice = notes.createController({engine,guard,verify,getAccess:()=>access,
+      contextKey,requestFor,onSaved,repaint:()=>render(false)});
 
     function element(tag, text, parent, className) {
       const node = document.createElement(tag);
@@ -90,6 +93,10 @@
             JSON.stringify(engine.getState()) !== JSON.stringify(before)) return;
       }
       const after = engine.dispatch(action);
+      if (action.type === 'operation' && after.operationId === notes.OP) {
+        invoice.start();
+        return;
+      }
       render(true);
       if (action.type === 'confirm' && after.stage === 'executing' && pending === null) {
         const runId = after.runId;
@@ -126,13 +133,21 @@
       const mod = visible().find(m => m.id === s.moduleId);
       const op = mod?.operations.find(o => o.id === s.operationId);
       const heading = element('h3', ({
-        modules: 'Escolha um módulo', operations: 'Escolha uma demonstração',
+        modules: 'Escolha um módulo', operations: 'Escolha uma operação',
         collect: op?.steps[s.step]?.label, review: 'Confira os dados fictícios',
         executing: 'Simulando…', error: 'Simulação não concluída', result: 'Simulação concluída'
       })[s.stage], area);
       heading.tabIndex = -1;
       element('p', 'Empresa ativa: ' + access.companyLabel, area, 'sa-context');
       if (mod) element('p', mod.label + (op ? ' · ' + op.label : ''), area, 'sa-context');
+      if (s.operationId === notes.OP) {
+        heading.textContent = s.stage === 'collect' ? op?.steps[s.step]?.label :
+          ({review:'Confira a Nota Fiscal',executing:'Gravando Nota Fiscal…',
+            error:'Resultado da gravação',result:'Nota Fiscal lançada'})[s.stage];
+        invoice.render(area,s,element);
+        if (focus) heading.focus({preventScroll:true});
+        return;
+      }
       if (s.stage === 'modules') {
         const permitted = visible();
         if (!permitted.length) element('p', 'Nenhuma demonstração autorizada para esta empresa.', area).setAttribute('role', 'status');
@@ -192,6 +207,7 @@
       if (focus) root.querySelector('.sa-body').scrollTop = 0;
     }
     function discard() {
+      invoice.reset();
       if (pending !== null) { clearTimeout(pending); pending = null; }
       engine.dispatch({type: 'reset'});
     }

@@ -60,6 +60,34 @@ A ponte explícita no final do index passa somente `readContext()` (IDs de usuá
 
 Rascunhos continuam exclusivamente em memória. O contexto inclui usuário, empresa e escopo da API. Mudança de contexto, logout, 401, revogação da permissão ativa, falha de acesso e recarga descartam rascunhos. Abertura, reabertura, início e confirmação da operação, foco/retorno e intervalo de 30 segundos enquanto aberto revalidam acesso. Durante a consulta os dados ficam ocultos. Nenhuma escrita nesta etapa; os cenários usam APIs simuladas. As sete referências estáticas compartilham a versão calculada pelo script existente.
 
+### Incremento da Etapa 04 — inventário e contrato da nota fiscal
+
+O fluxo é o lançamento direto de nota do fornecedor (`purchaseInvoiceForm()`), não o recebimento de ordem de compra. Reutiliza os seguintes endpoints e permissões efetivas da empresa (todos os códigos abaixo são exigidos para exibir/iniciar a operação real):
+
+| API existente | Permissão | Uso |
+| --- | --- | --- |
+| GET /api/purchase-suppliers | purchasing.supplier.read | fornecedor ativo |
+| GET /api/movement-types | purchasing.movement_type.read | tipo ativo, geração financeira, estoque, evento padrão/editável, natureza do produto e CC padrão |
+| GET /api/branches | core.branch.read | filial ativa, opcional |
+| GET /api/purchase-products | purchasing.product.read | produto/serviço ativo, unidade de compra e natureza |
+| GET /api/budget-natures | purchasing.nature.read | natureza ativa e analítica |
+| GET /api/cost-centers | accounting.cost_center.read | CC ativo e analítico (01.01.001) |
+| GET /api/movement-accounting-events | purchasing.accounting_event.read | evento ativo, default e exigência do tipo |
+| GET /api/journal-batches | accounting.batch.read | lote aberto se houver evento |
+| GET /api/purchase-invoices e /:id | purchasing.receipt.read | consultar resultado, reconciliar identificação |
+| POST /api/purchase-invoices | purchasing.receipt.manage | criar a nota e seus efeitos |
+| POST /api/purchase-invoices/preview (incremento) | purchasing.receipt.manage | validar e conferir pelo mesmo serviço, sem gravação operacional |
+
+O payload da criação preserva `supplier_id, movement_type_id, branch_id, issue_date, entry_date, due_date, document_number, series, freight, accounting_event_id, accounting_batch_id, notes, items, installments`. Cada item tem `product_id, quantity, unit, unit_price, budget_nature_id, cost_center_id`; parcela: `due_date, amount`. Quantidades com até três decimais, valores em reais (texto pt-BR) convertidos em milésimos/centavos pelo Worker, arredondamento do total por item, frete não negativo, total positivo. Até 60 parcelas positivas com soma exatamente igual ao total; distribuição igualitária em centavos, resto na última e vencimentos mensais limitados ao último dia do mês, como no formulário tradicional. Emissão/entrada e primeiro vencimento têm os padrões existentes; parcela 1 determina o vencimento final. Observações, filial, série, unidade e classificações opcionais de acordo com configuração. O número é obrigatório no Assistente e na tela convencional. O serviço anterior permite número ausente por compatibilidade.
+
+**Não existem nesse formulário/contrato campos próprios de tributos, descontos ou condição de pagamento cadastrada.** Não inferir ou criar tributos/descontos; valores e parcelas seguem o contrato atual. Não alterar contabilização de baixas financeiras ou outros movimentos.
+
+O Worker aplica `createPurchaseInvoice()`, `validateInvoiceInstallments()`, `buildRmAccountingLines()`, `buildInternalPostedEntry()` e `validateEntry()` existentes: fornecedor/produtos ativos e empresa, evento conforme configuração, lote aberto, data dentro de lote/período e período aberto, contas ativas/analíticas, CC analítico, histórico e partidas conciliadas; uma conta a pagar por parcela quando habilitada; movimentação apenas de PRODUCT quando IN/OUT. A prévia usa o mesmo código, sem executar o batch operacional nem gravar auditorias de criação. Retorna itens normalizados, subtotal/frete/total em centavos, parcelas, partidas contábeis e estoque agregado, além de digest SHA-256 de usuário, empresa e efeitos. O digest é comparador de conferência, não autorização; POST real com `assistant_review` exige digest válido e correspondente à revalidação no servidor. A tela tradicional permanece compatível sem esse campo.
+
+A gravação continua em `env.DB.batch`; identidade de negócio (empresa, fornecedor, número e série) é verificada no serviço e no INSERT atômico, além de unicidade da numeração. A movimentação consolida saldo por produto e impede saldo insuficiente no próprio batch sem novas tabelas/colunas. Prévia não reserva saldo, configurações nem número. Erros após o envio são tratados como resultado possivelmente incerto; não há retry automático nem garantia de idempotência por chave de requisição persistente. Consulta de nota pelo identificador de negócio pode localizar registro, não atribuir inequivocamente sua autoria à tentativa. O resultado real informa número/ID e vínculos. Em troca de contexto, perde-se o rascunho, não se transportam respostas a outra empresa; eventual gravação já enviada deve ser consultada no módulo tradicional antes de repetir.
+
+`fluxos/notas-fiscais.js` registra a operação no motor existente, com pesquisa por código/nome e seleção pelos IDs reais, campos opcionais e limpeza de passos dependentes em mudança do tipo de movimento. Rascunho só em memória e política de 15 minutos preservada. A confirmação refaz sessão/permissões e prévia; se o digest divergir, exige nova confirmação. O shell delega requisições com contexto e epoch, prazo de 30 s e descarte de respostas tardias de outro contexto. O callback restrito ao index invalida os caches de notas/lotes/contas a pagar após sucesso. O Worker não precisa de migração adicional para esta etapa; os mecanismos existentes de inicialização de schema continuam. O deploy do Worker e do frontend deve ser conferido após autorização; com backend anterior a prévia não está disponível e a ação não grava.
+
 ## 3. Camadas e contratos
 
 | Camada | Responsabilidade |
