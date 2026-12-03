@@ -7,7 +7,26 @@ html = (ROOT / 'tests/assistente-etapa01.html').read_text(encoding='utf-8').spli
 html += """<script>
 let authenticated=true;
 const config={userId:'U',permissions:['payroll.read'],expire:()=>{authenticated=false;document.querySelector('#app').classList.add('hidden')}};
-SAGAS_ASSISTENTE.mount(fixtureBridge(()=>authenticated,config));
+// Capturar somente o intervalo de revalidação do shell (sem encurtar TTL).
+let recheckTick=null, pauseAuth=false, waiters=[], permissionReads=0, tabState='visible';
+const originalInterval=window.setInterval.bind(window);
+window.setInterval=(fn,ms,...args)=>{
+ if(ms===30000){recheckTick=fn;return 123;}
+ return originalInterval(fn,ms,...args);
+};
+Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>tabState});
+const setTab=state=>{tabState=state;document.dispatchEvent(new Event('visibilitychange'));};
+const releaseAuth=()=>{pauseAuth=false;waiters.splice(0).forEach(resolve=>resolve());};
+const bridge=fixtureBridge(()=>authenticated,config);
+const base=bridge.request;
+bridge.request=async(path,options)=>{
+ if(path==='/api/auth/permissions'){
+   permissionReads++;
+   if(pauseAuth)await new Promise(resolve=>waiters.push(resolve));
+ }
+ return base(path,options);
+};
+SAGAS_ASSISTENTE.mount(bridge);
 document.querySelector('#app').classList.remove('hidden');
 </script></body></html>"""
 html=html.replace('<link rel="stylesheet" href="../assistente/assistente.css">','<style>'+(ROOT/'assistente/assistente.css').read_text()+'</style>')
@@ -33,7 +52,36 @@ with sync_playwright() as p:
     expect(page.locator('.sa-flow')).to_contain_text('Empresa ativa: A - Empresa fictícia')
     modules.click()
     page.locator('[data-sa-flow=operation]').click()
-    page.locator('[data-field=referencia]').fill('RASCUNHO FICTICIO')
+    ref=page.locator('[data-field=referencia]')
+    ref.fill('RASCUNHO FICTICIO')
+    # A consulta de rotina não substitui o DOM nem tira o foco, inclusive
+    # durante uma resposta deliberadamente lenta e eventos repetidos.
+    ref.focus()
+    page.evaluate("""() => {
+      window.originalField=document.querySelector('[data-field=referencia]');
+      originalField.setSelectionRange(3,3);
+      pauseAuth=true;window.beforeReads=permissionReads;
+      window.dispatchEvent(new Event('focus'));recheckTick();
+    }""")
+    page.wait_for_function('waiters.length === 1')
+    assert page.evaluate('permissionReads === beforeReads + 1')
+    expect(ref).to_have_value('RASCUNHO FICTICIO')
+    expect(ref).to_be_focused()
+    assert page.evaluate('originalField === document.activeElement && originalField.selectionStart === 3')
+    page.keyboard.insert_text('X')
+    expect(ref).to_have_value('RASXCUNHO FICTICIO')
+    page.evaluate("async ()=>{releaseAuth();await new Promise(r=>setTimeout(r,0));}")
+    assert page.evaluate('originalField === document.activeElement && originalField.selectionStart === 4')
+    # Voltar de outra aba preserva o mesmo controle, mas consulta o servidor.
+    page.evaluate("""() => {
+      setTab('hidden');window.beforeReads=permissionReads;recheckTick();
+      setTab('visible');window.dispatchEvent(new Event('focus'));
+    }""")
+    page.wait_for_function('permissionReads === beforeReads + 1')
+    page.evaluate('()=>new Promise(r=>setTimeout(r,0))')
+    assert page.evaluate('originalField === document.querySelector("[data-field=referencia]")')
+    expect(ref).to_have_value('RASXCUNHO FICTICIO')
+    # A primeira abertura e a reabertura sem autorização mantêm o bloqueio.
     page.locator('[data-sa-action=minimize]').click()
     page.evaluate("config.permissions=[]")
     launcher.click()

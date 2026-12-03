@@ -213,13 +213,31 @@
     }
     function reset() { access = null; discard(); render(false); }
     function suspend() { access = null; render(false); }
+    function canUseNotes(expected) {
+      const s = engine.getState();
+      return access?.key === expected && s.operationId === notes.OP && allowedState(s);
+    }
     function applyAccess(result) {
+      const previous = access;
       access = result;
-      if (!allowedState(engine.getState())) discard();
+      const s = engine.getState();
+      // Mudança de contexto, erro ou revogação continuam descartando o rascunho.
+      // Se a validade de 15 minutos expirou, também descartar o controlador.
+      if (!allowedState(s) || (s.stage === 'modules' && renderedStage !== 'modules' &&
+          renderedStage !== 'access' && renderedStage !== 'operations')) {
+        discard();
+      } else if (previous?.status === 'ready' && result.status === 'ready' &&
+          previous.key === result.key && previous.companyLabel === result.companyLabel &&
+          previous.permissions.length === result.permissions.length &&
+          previous.permissions.every(code => result.permissions.includes(code)) &&
+          renderedStage === s.stage) {
+        // Mesmo acesso: não reconstruir controles, pesquisa, cursor nem scroll.
+        return;
+      }
       render(false);
     }
     render();
-    return Object.freeze({ reset, suspend, applyAccess });
+    return Object.freeze({ reset, suspend, applyAccess, canUseNotes });
   }
   globalThis.SAGAS_INTERFACE_FLUXOS = Object.freeze({ mount });
 })();

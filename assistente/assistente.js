@@ -101,10 +101,13 @@
       return authenticated;
     }
 
+    const visibleTab = () => document.visibilityState !== 'hidden';
     function refreshAccess() {
-      if (!sync() || !dialog.open) return Promise.resolve(false);
+      if (!sync() || !dialog.open || !visibleTab()) return Promise.resolve(false);
       if (inFlight) return inFlight;
-      flow.suspend();
+      // A abertura/reabertura sem acesso ainda mostra a validação inicial.
+      // No mesmo contexto, verificações de rotina preservam formulário, foco
+      // e rascunho. Início/confirmação e requisições de domínio aguardam o check.
       const task = security.verify().then(result => {
         if (inFlight !== task || !sync() || inFlight !== task) return false;
         flow.applyAccess(result);
@@ -165,24 +168,32 @@
         sync();
       }
     });
-    const recheck = () => { if (sync() && dialog.open) void refreshAccess(); };
+    const recheck = () => { if (sync() && dialog.open && visibleTab()) void refreshAccess(); };
     window.addEventListener('focus', recheck);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') recheck();
       else if (dialog.open) {
+        // Invalidar somente a consulta pendente; o DOM fica no mesmo estado.
+        // A volta à aba valida novamente, sem apagar a edição atual.
         security.invalidate();
         inFlight = null;
-        flow.suspend();
       }
     });
     setInterval(recheck, 30000);
     // Delegação autenticada com contexto fixado antes de cada requisição.
     // Nunca repetir POST, nem expirar a sessão de um usuário/contexto posterior.
     async function requestFor(expected, path, options) {
-      if (!sync() || !dialog.open || expected !== security.contextKey())
-        throw Error('Sessão ou empresa alterada.');
       const epoch = operationEpoch;
       const current = () => operationEpoch === epoch && expected === security.contextKey();
+      const permitted = () => sync() && dialog.open && visibleTab() && current() &&
+        flow.canUseNotes(expected);
+      if (!permitted()) throw Error('Acesso ou contexto alterado.');
+      // A verificação silenciosa nunca autoriza um novo I/O por conta própria.
+      // Aguardar todos os checks em curso e conferir novamente antes do envio.
+      while (inFlight) {
+        if (!await inFlight || !permitted()) throw Error('Acesso não validado.');
+      }
+      if (!permitted()) throw Error('Acesso ou contexto alterado.');
       const controller = new AbortController();
       let timer;
       try {
@@ -198,7 +209,7 @@
       } finally { clearTimeout(timer); }
     }
     flow = window.SAGAS_INTERFACE_FLUXOS.mount(root, {
-      guard: () => sync() && dialog.open, verify: refreshAccess,
+      guard: () => sync() && dialog.open && visibleTab(), verify: refreshAccess,
       contextKey: security.contextKey, requestFor,
       onSaved: expected => { if (expected === security.contextKey()) onInvoiceSaved(); }
     });
