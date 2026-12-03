@@ -46,6 +46,12 @@ O motor `motor-fluxos.js` recebe um catálogo declarativo de módulos/operaçõe
 
 Rascunho em memória, validade de 15 minutos por inatividade, checada ao interagir ou reabrir; retomável ao minimizar/fechar, não ao recarregar. Cancelamento, sucesso, troca de empresa e perda de sessão detectada descartam o conteúdo. Nenhum localStorage/sessionStorage, token ou dado cadastral novo. A identificação explícita de usuário/empresa e permissões, revalidação e adaptador API ficam para Etapa 03; o booleano do shell não é controle de autorização. Ações reais permanecem indisponíveis.
 
+### Versionamento dos recursos estáticos
+
+O HTML publicado referencia CSS/JS do Assistente com uma versão comum `?v=...`, calculada deterministicamente a partir dos caminhos e conteúdos de todos os arquivos JS/CSS do diretório `assistente/`. A mudança de qualquer arquivo renova as URLs do conjunto, evitando mistura com versões previamente armazenadas no cache HTTP normal. Não se desabilita cache, não se usa timestamp por visita e não se altera a configuração do GitHub Pages/Cloudflare. O navegador precisa carregar o HTML novo; HTML antigo em cache ainda requer atualização/revalidação. O método não altera os módulos tradicionais.
+
+Após modificar arquivos do Assistente, executar `node scripts/versionar-assistente.mjs --write` e incluir o index no commit. O CI executa `--check`, valida unicidade, posição e sintaxe integral dos scripts, além do teste de cache aquecido. Incluir novas referências estáticas no mesmo mecanismo; para importações dinâmicas, definir estratégia equivalente antes de uso. O script não é carregado no navegador.
+
 ## 3. Camadas e contratos
 
 | Camada | Responsabilidade |
