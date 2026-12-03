@@ -29,11 +29,37 @@ Documentação em docs/assistente:
 - CRONOGRAMA.md — etapas, critérios de aceite e instrução de continuidade.
 - HISTORICO.md — decisões e registro de evolução.
 
-Branch proposta: docs/assistente-etapa-00. O commit e o PR serão identificados pelo histórico Git e pelo GitHub. Status nesta entrega: em revisão, pendente de integração à main após aprovação. Nenhuma funcionalidade, arquivo executável, workflow, banco ou configuração de produção é alterada nesta etapa. Validação prevista: inspeção do diff e dos documentos, sem necessidade de executar testes funcionais por se tratar apenas de Markdown.
+Branch: `docs/assistente-etapa-00`. Status: **integrada**, após aprovação do responsável, pelo [PR #2](https://github.com/contabilmarcos/SAGAS/pull/2) em 03/12/2026 às 12h33 (UTC−03:00). Merge `f285f2d27a843715c0a88c295116fea614f41394`, confirmado na main. Nenhuma funcionalidade, arquivo executável, workflow, banco ou configuração de produção é alterada nesta etapa. Validação prevista: inspeção do diff e dos documentos, sem necessidade de executar testes funcionais por se tratar apenas de Markdown.
 
 ### Próximo passo
 
-Após revisão e merge, iniciar Etapa 01 em nova conversa no projeto SAGAS, seguindo a instrução do [CRONOGRAMA.md](CRONOGRAMA.md). Confirmar a integração pelo GitHub e registrar o estado atualizado na próxima entrega documental. O assistente ainda não está implementado.
+Etapa 01 iniciada em nova conversa, conforme o cronograma, com a integração anterior confirmada pelo GitHub.
+
+## 03/12/2026 — Etapa 01: estrutura visual
+
+**Status: em revisão, sem merge nem publicação autorizada.** Branch `feat/assistente-etapa-01`, base `f285f2d27a843715c0a88c295116fea614f41394`. [Comparação com a main](https://github.com/contabilmarcos/SAGAS/compare/main...feat/assistente-etapa-01). Commits de interface `ce114fd`, estilos `89ae490`, integração `40eab3b`; testes e CI nos commits subsequentes.
+
+### Entrega e decisões
+
+- `assistente/assistente.js`: componente único com launcher autenticado, painel lateral não modal, tela completa modal, minimizar (preserva modo), fechar (retorna ao padrão lateral), foco, teclado e rótulos acessíveis. Interface estática em português, sem menus de operações ou campos ativos nesta etapa.
+- `assistente/assistente.css`: estilos isolados por #sagas-assistente, padrão visual v35, adaptação para janelas estreitas e baixas. Launcher posicionado ao lado da ajuda existente; painel sobreposto, sem redimensionar o workspace do ERP.
+- `index.html`: somente três linhas de integração (CSS, script e ponte de autenticação booleana), sem cópia de tokens. Usa visibilidade de #app e mudança de #companySelect; reseta ao logout/expiração detectada pelo ERP e troca de empresa. Não implementa autorização de operações: esta permanece reservada à Etapa 03.
+- `tests/assistente-etapa01.html` e `tests/assistente-etapa01.py`: fixture de sessão e empresa fictícias, execução em Chromium via Playwright, sem API e sem rede HTTP.
+- `.github/workflows/assistente-tests.yml`: validação exclusiva de PR; permissões de leitura, sem deploy, sem segredos. Playwright é dependência exclusiva dos testes, não do ERP.
+
+### Validação
+
+- Sintaxe: `node --check assistente/assistente.js` passou (Node 22.16.0).
+- Navegador real Chromium 144.0.7559.96 / Playwright 1.57.0: 28 verificações em cada resolução 1440×900, 768×1024, 390×844, 320×568 e 844×390 (140/140), além de Tab, Enter e Esc reais em todas. Sem erros de página nem requisições HTTP; sessão, montagem única, foco, retorno ao launcher, modo modal/não modal, empresa e ação fictícia do ERP conferidos. Os quatro arquivos de implementação e teste foram conferidos por SHA de blob com o GitHub.
+- Reversibilidade do index: ao retirar as três linhas inseridas, conteúdo exatamente igual ao da main. CSS/JS referenciados por caminhos relativos existentes na branch; nenhum script de negócio alterado.
+- Reproduzir localmente: `python -m pip install playwright==1.57.0`, `python -m playwright install chromium`, `python tests/assistente-etapa01.py`. Com Chromium já instalado, definir CHROMIUM_BIN para seu executável.
+- Limitações: clonagem direta bloqueada por resolução de rede; arquivos obtidos via conector GitHub, copiados e verificados por SHA. A fixture injeta os arquivos reais, não carrega o index integral nem o ambiente autenticado real. Não executada a regressão integral de módulos existentes, testes em outros navegadores ou carregamento pela hospedagem. CI do PR e inspeção visual na hospedagem ficam a conferir antes da integração/conclusão. Não há dados reais ou gravações de teste.
+
+### Impacto, reversão e continuidade
+
+Não houve alterações no Worker, D1, workflows existentes ou configurações de produção; o workflow de publicação do Worker só aciona para os caminhos elegíveis na main (não abrangidos nesta entrega). O novo workflow é apenas teste. A hospedagem do frontend pode gerar preview da branch conforme configuração externa não verificada. Nenhum deploy produtivo foi solicitado. Reverter os commits do PR após merge ou descartar a branch antes dele, se necessário.
+
+Após aprovação explícita, conferir checks, integrar e verificar hospedagem e funcionamento do frontend. Só então iniciar a Etapa 02 em nova conversa conforme o cronograma, reconciliando este registro com o PR/merge real. Não antecipar motor de fluxos nem operações.
 
 ## Modelo de registro para próximas etapas
 
