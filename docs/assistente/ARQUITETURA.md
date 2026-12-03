@@ -1,0 +1,87 @@
+# Assistente Operacional SAGAS — Arquitetura
+
+**Etapa 00 | 03/12/2026 | desenho de referência, ainda não implementado.**
+
+## 1. Base existente
+
+O SAGAS possui frontend web em index.html e módulos JavaScript auxiliares, API Cloudflare Workers em SAGAS_worker.js e módulos de negócio, D1/SQLite com binding DB, GitHub Actions para testes e publicação. A interface possui cinco áreas: Administração, Gestão Contábil, Gestão de Notas Fiscais e Estoque, Gestão da Folha de Pagamento e Gestão Financeira.
+
+A nova interface será um componente independente do frontend. A API existente continuará sendo a autoridade para autenticação, permissões, dados e execução. O backend só deve mudar quando uma lacuna real da operação exigir.
+
+## 2. Organização proposta
+
+    SAGAS/
+      index.html                    # integração mínima do assistente
+      SAGAS_worker.js               # API existente, preservada
+      SAGAS_schema.sql              # núcleo do banco existente
+      assistente/
+        assistente.js               # montagem, componentes, ciclo de vida e navegação
+        assistente.css              # estilos isolados, responsividade e acessibilidade
+        motor-fluxos.js             # estado e transições determinísticas
+        api.js                      # adaptador para API/sessão existente
+        permissoes.js               # disponibilização de operações autorizadas
+        fluxos/
+          notas-fiscais.js
+          contabilidade.js
+          financeiro.js
+          estoque.js
+          folha-pagamento.js
+          administracao.js
+      docs/assistente/
+        DIRETRIZES.md
+        ARQUITETURA.md
+        CRONOGRAMA.md
+        HISTORICO.md
+      tests/                        # adicionar testes do assistente aqui
+
+Esta árvore é uma proposta incremental, não um compromisso de criar todos os arquivos vazios na Etapa 01. Nomes, formato de módulos e subdivisões poderão ser refinados com justificativa documentada. Preferir tecnologias já usadas pelo projeto; não introduzir framework, build ou dependência sem necessidade demonstrada. Carregar fluxos sob demanda quando compatível com a publicação atual.
+
+## 3. Camadas e contratos
+
+| Camada | Responsabilidade |
+| --- | --- |
+| Interface | Launcher, painel lateral/tela completa, mensagens, botões, formulários, foco e teclado, estados de carregamento e erro. Estilos restritos ao assistente. |
+| Motor de fluxos | Registro de operações, etapas, respostas, validações de entrada, avanço/retorno, revisão, cancelamento e estados de execução. Sem acesso direto ao banco. |
+| Adaptador de sessão/API | Delegar ao cliente autenticado atual do SAGAS, usando empresa ativa, tratamento de sessão/erros e convenções do ERP; evitar segunda autenticação ou cópia de tokens. |
+| Permissões | Mapear cada ação aos códigos reais do backend. Recalcular visibilidade quando sessão, empresa ou permissões mudarem. Servidor permanece autoridade. |
+| Fluxos por domínio | Definir campos, consultas, validação, preparação da requisição e apresentação do resultado. Reusar regras de negócio existentes. |
+| Backend/D1 | Validar autenticação, escopo empresarial, integridade, duplicidade e regras; executar transações e auditoria existentes. |
+
+Na implementação, inspecionar a função api(), o estado de sessão, can(), seleção de empresa, logout e navegação do index.html. Expor uma ponte mínima e explícita somente se necessário; não assumir que variáveis léxicas do script principal são propriedades de window. Não entregar token bruto ao componente quando a função de API autenticada for suficiente.
+
+## 4. Máquina de estados (referência)
+
+    Menu de módulos -> Menu de operações -> Coleta de dados
+          -> Validação -> Conferência -> Confirmação explícita
+          -> Executando -> Resultado (sucesso ou erro)
+          -> Nova operação / Abrir registro
+
+- Voltar e editar antes da confirmação, mantendo campos válidos e invalidando dependências alteradas.
+- Cancelar sem criar documentos; distinguir claramente rascunho de operação gravada.
+- Travar ações enquanto executa. Em erro, manter informações úteis e permitir correção; em resposta incerta, verificar o resultado antes de reenviar.
+- Revalidar sessão, empresa, parâmetros e permissões na execução. Nunca executar gravação em resposta à mera navegação.
+- Definir política de rascunho e armazenamento seguro na Etapa 02/03: escopo por usuário/empresa, expiração, invalidação em logout/troca, sem tokens ou dados sensíveis persistidos indiscriminadamente.
+- Usar identificadores reais, unidades e tipos exigidos pela API; permitir pesquisa/seleção, paginação e limites quando existirem.
+
+## 5. Primeiros fluxos reais
+
+### Notas fiscais (Etapa 04)
+
+Inventariar o formulário existente e os endpoints de notas fiscais, tipos de movimento, fornecedores, produtos/serviços, filiais, centros de custo, naturezas, eventos e parâmetros de integração. O contrato final deve ser confirmado no código atualizado.
+
+O chat deve coletar os campos realmente exigidos, incluindo emissão, número, fornecedor, tipo de movimento, itens de produtos ou serviços, quantidades, valores unitários, demais tributos/valores e parcelas/vencimentos quando aplicáveis. Permitir múltiplos itens, conferir totais e efeitos previstos e chamar a API de criação somente após confirmação. Preservar as integrações contábil, financeira e de estoque conforme a configuração. Não presumir que todos os campos são obrigatórios em todos os tipos de movimento.
+
+### Contabilidade (Etapas 05/06)
+
+Reutilizar cadastros de contas, centros de custo, históricos, filiais, períodos e lotes. Confirmar o contrato das APIs de lançamento, lotes e consulta. Permitir partidas múltiplas e conferência de débitos/créditos, respeitando período, lote, conta analítica, rateios, permissões e regras de postagem. Não contornar o Lote 0 nem estados bloqueados. Consultas de balancete, razão e lançamentos devem reutilizar filtros e critérios contábeis existentes.
+
+## 6. Testes e implantação
+
+- Testes unitários de estado, transições, validação e contrato; testes de interface/navegação e integração com API de teste.
+- Cenários obrigatórios para gravações: permissão negada, sessão expirada, troca de empresa, dados inválidos, cancelamento, dupla confirmação, falha de rede, sucesso e conferência de efeitos.
+- Verificar regressão das telas originais. Usar dados fictícios e ambiente não produtivo; não executar chamadas de escrita contra produção durante testes.
+- Verificar carregamento de arquivos estáticos e caminhos relativos no ambiente de hospedagem existente. Atualizar CI conforme os novos módulos; manter testes de backend existentes.
+- Branch e PR por etapa. Reversão por commit/PR se necessário. Antes do merge, verificar impacto de deploy do frontend/Worker; não trocar D1 ou segredos.
+- Na Etapa 01, a interface é demonstrável, mas sem operações de escrita. A primeira ação real é prevista para a Etapa 04.
+
+Ver também [DIRETRIZES.md](DIRETRIZES.md) e [CRONOGRAMA.md](CRONOGRAMA.md).
