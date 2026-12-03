@@ -5,8 +5,8 @@
 | Etapa | Conversa sugerida | Entrega / critério de aceite | Status |
 | --- | --- | --- | --- |
 | 00 | Planejamento e diretrizes gerais | Quatro documentos de referência revisados, registrados e integrados à main após aprovação. | Integrada ([PR #2](https://github.com/contabilmarcos/SAGAS/pull/2)) |
-| 01 | Estrutura visual do assistente | Launcher autenticado, painel lateral, tela completa, minimizar/fechar; visual SAGAS, teclado e responsividade; sem escrita real; preservar ERP e testar carregamento. | PR #3 integrado — correção de regressão e aceite na hospedagem pendentes |
-| 02 | Motor de fluxos guiados | Registro de módulos/ações, passos, formulários, múltiplos itens, retorno/edição/cancelamento/conferência, estado de erro e política de rascunho; testes de transição. | Pendente |
+| 01 | Estrutura visual do assistente | Launcher autenticado, painel lateral, tela completa, minimizar/fechar; visual SAGAS, teclado e responsividade; sem escrita real; preservar ERP e testar carregamento. | Concluída e aceita ([PR #3](https://github.com/contabilmarcos/SAGAS/pull/3), [PR #4 e aceite final](https://github.com/contabilmarcos/SAGAS/pull/4#issuecomment-7386438331); 384 verificações aprovadas) |
+| 02 | Motor de fluxos guiados | Registro de módulos/ações, passos, formulários, múltiplos itens, retorno/edição/cancelamento/conferência, estado de erro e política de rascunho; testes de transição. | Em revisão na branch feat/assistente-etapa-02; CI e aceite pendentes |
 | 03 | Autenticação e permissões | Adaptador da sessão/API atual, empresa ativa, ações autorizadas, logout e expiração; testes de isolamento e permissão negada. | Pendente |
 | 04 | Lançamento de notas fiscais | Fluxo completo dos campos reais do ERP, pesquisas, itens, totais, conferência, gravação pela API existente e identificação do documento; validar integrações e duplicidade. | Pendente |
 | 05 | Lançamentos contábeis | Criação de lote quando autorizada e lançamento por partidas, débitos/créditos, período, conta, CC, histórico e conferência; testes de integridade e permissões. | Pendente |
@@ -34,12 +34,10 @@
 - PR revisado e aprovado, merge e publicação (quando aplicáveis) confirmados; sem gravações de teste no D1 de produção.
 - Histórico e cronograma coerentes com o estado do GitHub.
 
-## Próxima conversa após aprovação, merge e verificação da Etapa 01
+## Próxima conversa após aprovação, merge e verificação da Etapa 02
 
-Título: **02 — Motor de fluxos guiados do Assistente SAGAS**
+Título: **03 — Autenticação e permissões do Assistente SAGAS**
 
-Mensagem:
+> Inicie a Etapa 03 — Autenticação e permissões do Assistente Operacional SAGAS. Acesse contabilmarcos/SAGAS na branch main e leia integralmente os quatro documentos em docs/assistente. Confirme o PR, merge, testes e aceite final da Etapa 02 e reconcilie HISTORICO.md e CRONOGRAMA.md. Implemente exclusivamente a Etapa 03 em branch separada: adaptador da sessão/API existente, empresa ativa, ações autorizadas, logout e expiração, revalidação e isolamento de rascunho por usuário e empresa. Não copie tokens, não implemente operações reais nem grave dados de produção. Preserve o motor, a estrutura visual, os módulos tradicionais e todos os testes de regressão, inclusive a sintaxe integral do index.html. Use dados fictícios, execute os testes, atualize a documentação e abra PR para aprovação, sem merge ou publicação antecipada. Ao final, informe como iniciar a Etapa 04 em nova conversa.
 
-> Inicie a Etapa 02 — Motor de fluxos guiados do Assistente Operacional SAGAS. Acesse contabilmarcos/SAGAS na branch main e leia integralmente os quatro documentos em docs/assistente. Confirme a aprovação, integração e verificações da Etapa 01 no GitHub e registre sua conclusão. Siga as diretrizes, arquitetura e cronograma aprovados. Implemente exclusivamente a Etapa 02 em uma branch separada, mantendo a estrutura visual, layout e funcionalidades existentes. Use arquivos independentes, testes de transição e dados fictícios, sem gravação operacional real. Atualize a documentação e abra um Pull Request para minha aprovação. Não realize merge ou publicação sem autorização. Ao final, informe como iniciar a Etapa 03 em nova conversa.
-
-Para as próximas conversas, substituir o número e título da etapa conforme esta tabela. Não presumir que uma etapa foi concluída apenas porque a conversa anterior terminou.
+Não presumir conclusão de uma etapa apenas porque a conversa terminou.

@@ -37,7 +37,7 @@ Etapa 01 iniciada em nova conversa, conforme o cronograma, com a integração an
 
 ## 03/12/2026 — Etapa 01: estrutura visual
 
-**Status: PR #3 integrado, com correção pós-merge em revisão; aceite final pendente.** Branch `feat/assistente-etapa-01`, base `f285f2d27a843715c0a88c295116fea614f41394`. [Comparação com a main](https://github.com/contabilmarcos/SAGAS/compare/main...feat/assistente-etapa-01). Commits de interface `ce114fd`, estilos `89ae490`, integração `40eab3b`; testes e CI nos commits subsequentes.
+**Status final: concluída, integrada e aceita em 03/12/2026.** PRs #3 e #4; merge final `1fb90d762b1e377ce71c8fd90dc2666d36e8db09`. [Registro de aceite final](https://github.com/contabilmarcos/SAGAS/pull/4#issuecomment-7386438331). Branch `feat/assistente-etapa-01`, base `f285f2d27a843715c0a88c295116fea614f41394`. [Comparação com a main](https://github.com/contabilmarcos/SAGAS/compare/main...feat/assistente-etapa-01). Commits de interface `ce114fd`, estilos `89ae490`, integração `40eab3b`; testes e CI nos commits subsequentes.
 
 ### Entrega e decisões
 
@@ -68,6 +68,26 @@ Após aprovação explícita, conferir checks, integrar e verificar hospedagem e
 - **Regressão detectada após o merge:** o [workflow de configuração da folha](https://github.com/contabilmarcos/SAGAS/actions/runs/47158468647) aprovou 169 testes e sintaxe dos módulos, porém falhou na sintaxe dos scripts inline do index. A integração foi inserida na primeira ocorrência de fechamento do body, dentro de um template de impressão da folha, e não no final do documento principal. O teste isolado não detectava essa falha. O [workflow de conferência](https://github.com/contabilmarcos/SAGAS/actions/runs/47158468664) passou.
 - Correção proposta na branch `fix/assistente-etapa-01-integracao`: restaurar byte a byte o conteúdo anterior do ERP e acrescentar somente os mesmos três pontos de integração, nas posições corretas. Todos os cinco scripts inline foram compilados com sucesso, sem executá-los. Adicionada validação da posição de integração e sintaxe de todo o index ao CI do assistente; nova execução pendente.
 - **Etapa 01 ainda não concluída**: correção precisa de revisão, CI aprovado, autorização e merge. Publicação do frontend e teste autenticado na hospedagem não confirmados; nenhum deploy do Worker ou intervenção no D1 necessário. Não iniciar a Etapa 02 até verificar a correção e a hospedagem.
+
+### Aceite final e encerramento da Etapa 01
+
+- PR #4 integrado em 03/12/2026 às 14h10 (UTC−03:00). [CI do PR](https://github.com/contabilmarcos/SAGAS/actions/runs/47158789338): 140/140 verificações e teclado, cinco scripts inline compilados e posição correta da integração. Na main, [configuração da folha](https://github.com/contabilmarcos/SAGAS/actions/runs/47159367406): 169/169; [conferência da folha](https://github.com/contabilmarcos/SAGAS/actions/runs/47159367447): 75/75. Total 384 verificações/testes aprovados.
+- O responsável confirmou a atualização da página, login, launcher, painel/tela completa, minimizar/fechar e abertura dos módulos tradicionais na hospedagem. Não foi teste autenticado independente pelo assistente de desenvolvimento.
+- Worker e schema preservados; nenhuma intervenção no D1. Acesso direto à configuração Cloudflare não disponível. A correção e o aceite estão registrados no [PR #4](https://github.com/contabilmarcos/SAGAS/pull/4#issuecomment-7386438331). As pendências anteriores desta etapa foram encerradas; não representam estado atual.
+- Etapa 02 liberada; preservar a validação integral dos scripts inline e a posição de integração.
+
+## 03/12/2026 — Etapa 02: motor de fluxos guiados
+
+**Status: implementação proposta, aguardando CI, revisão e aprovação; não integrada.** Branch `feat/assistente-etapa-02`, base `1fb90d762b1e377ce71c8fd90dc2666d36e8db09`.
+
+- Motor independente `assistente/motor-fluxos.js`: registro declarativo, etapas, campos e itens repetíveis, validação, retorno, edição, conferência, confirmação, execução bloqueada e resultado/erro. Identificador de execução impede conclusão tardia de uma confirmação descartada.
+- `assistente/fluxos/demonstracao.js`: cinco módulos, cada qual com exercício idêntico e explicitamente fictício; não representa contratos ou permissões reais.
+- `assistente/interface-fluxos.js`: renderização com DOM e textContent, seleção de opções, edição, cancelamento e resumo. Simulação local com sucesso ou falha selecionável, sem rede.
+- Shell da Etapa 01 preservado; integração do index acrescenta apenas três scripts no final do body principal. Sem mudanças em backend, schema, API, sessão, regras contábeis ou configuração de publicação.
+- Decisão de rascunho: somente memória da página, retomável ao minimizar/fechar, expira após 15 minutos de inatividade (verificação no próximo acesso), descartado ao cancelar, concluir, recarregar, trocar empresa ou quando logout/expiração são detectados pelo shell. Sem armazenamento persistente, credenciais ou identificadores de usuário adicionais. Isolamento autenticado completo e revalidação de permissões pertencem à Etapa 03.
+- Testes previstos no CI do PR: dez testes unitários do motor; fixture real com cinco resoluções, 140 verificações anteriores e teclado; novo teste guiado em cinco resoluções; sintaxe dos arquivos e de todos os scripts inline do index; as mesmas suítes de configuração/conferência da folha (169 e 75 testes na etapa anterior). Nenhum resultado novo presumido antes da execução.
+- Reversão: descartar a branch ou, após aprovação e integração, reverter o PR. Sem deploy manual e sem alterações no D1. Preview do frontend depende da hospedagem. Validação autenticada e aceite humano ainda pendentes.
+- Só iniciar Etapa 03 após aprovação, merge, CI e validação de integração/publicação aplicável; reconciliar este registro com resultados e PR efetivos.
 
 ## Modelo de registro para próximas etapas
 

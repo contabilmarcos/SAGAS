@@ -88,3 +88,35 @@
   #sagas-assistente .sa-actions button { width: 40px; height: 40px; }
   #sagas-assistente .sa-body { padding: 16px 12px; }
 }
+
+/* Etapa 02 — conteúdo guiado no painel existente, sem estilos globais. */
+#sagas-assistente .sa-bubble:has(.sa-flow) { flex: 1; }
+#sagas-assistente .sa-flow { margin-top: 14px; }
+#sagas-assistente .sa-flow h3 { font-size: 15px; margin: 0 0 8px; }
+#sagas-assistente .sa-flow h3:focus-visible,
+#sagas-assistente .sa-flow input:focus-visible,
+#sagas-assistente .sa-flow select:focus-visible {
+  outline: 2px solid var(--sa-blue); outline-offset: 2px;
+}
+#sagas-assistente .sa-flow h4 { margin: 14px 0 4px; font-size: 14px; }
+#sagas-assistente .sa-context { font-size: 12px; color: #53627b; }
+#sagas-assistente .sa-flow button {
+  display: block; width: 100%; min-height: 40px; margin: 8px 0 0; padding: 8px 10px;
+  border: 1px solid var(--sa-line); border-radius: 7px; text-align: left;
+  white-space: normal; overflow-wrap: anywhere; background: #fff; color: var(--sa-ink);
+}
+#sagas-assistente .sa-flow button:hover { border-color: var(--sa-blue); background: #edf3ff; }
+#sagas-assistente .sa-flow .sa-primary { background: var(--sa-blue); border-color: var(--sa-blue); color: white; font-weight: 650; }
+#sagas-assistente .sa-flow .sa-primary:hover { background: #284eac; }
+#sagas-assistente .sa-field { display: block; margin-top: 12px; font-weight: 600; }
+#sagas-assistente .sa-field input, #sagas-assistente .sa-field select {
+  display: block; width: 100%; min-width: 0; min-height: 40px; margin-top: 4px; padding: 8px;
+  border: 1px solid #9ba8bc; border-radius: 6px; background: #fff; color: var(--sa-ink); font: inherit; font-weight: 400;
+}
+#sagas-assistente .sa-flow fieldset { min-width: 0; margin: 12px 0; padding: 8px; border: 1px solid var(--sa-line); border-radius: 8px; }
+#sagas-assistente .sa-flow legend { font-weight: 650; padding: 0 4px; }
+#sagas-assistente .sa-summary { margin: 4px 0 8px; }
+#sagas-assistente .sa-summary dt { font-size: 12px; color: #53627b; }
+#sagas-assistente .sa-summary dd { margin: 0 0 6px; overflow-wrap: anywhere; }
+#sagas-assistente .sa-error { color: #9e2727; font-weight: 600; }
+#sagas-assistente .sa-error:empty { margin: 0; }
