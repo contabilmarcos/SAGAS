@@ -1,0 +1,130 @@
+/* Assistente Operacional SAGAS — Etapa 01: somente interface. */
+(() => {
+  'use strict';
+  let mounted = false;
+
+  function mount({ isAuthenticated } = {}) {
+    if (mounted || typeof isAuthenticated !== 'function') return;
+    const app = document.getElementById('app');
+    const company = document.getElementById('companySelect');
+    if (!app || !company) return;
+
+    const root = document.createElement('div');
+    root.id = 'sagas-assistente';
+    root.hidden = true;
+    // Conteúdo fixo: nenhum dado de sessão, cadastro ou entrada do usuário.
+    root.innerHTML = `
+      <button type="button" class="sa-launcher" aria-haspopup="dialog"
+        aria-controls="sa-dialog" aria-expanded="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-8 8 8.5 8.5 0 0 1-3.6-.8L4 20l1.3-4.4A8 8 0 1 1 20 11.5Z"/><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" stroke-width="3"/></svg>
+        <span>Assistente</span>
+      </button>
+      <dialog id="sa-dialog" class="sa-dialog" aria-labelledby="sa-title" aria-describedby="sa-description">
+        <header class="sa-header">
+          <div class="sa-identity">
+            <span class="sa-mark" aria-hidden="true">S</span>
+            <div><h2 id="sa-title" tabindex="-1">Assistente Operacional SAGAS</h2><p>Interface guiada</p></div>
+          </div>
+          <div class="sa-actions">
+            <button type="button" data-sa-action="minimize" aria-label="Minimizar assistente" title="Minimizar"><span aria-hidden="true">−</span></button>
+            <button type="button" data-sa-action="expand" aria-label="Abrir em tela completa" title="Tela completa"><span aria-hidden="true">⛶</span></button>
+            <button type="button" data-sa-action="close" aria-label="Fechar assistente" title="Fechar"><span aria-hidden="true">×</span></button>
+          </div>
+        </header>
+        <div class="sa-body">
+          <div class="sa-conversation">
+            <div class="sa-stage">Etapa 01 · Prévia visual</div>
+            <div class="sa-message">
+              <span class="sa-mark" aria-hidden="true">S</span>
+              <div class="sa-bubble"><strong>Olá! Bem-vindo ao assistente.</strong>
+                <p id="sa-description">Aqui você poderá realizar operações do SAGAS por meio de uma conversa guiada, sem substituir as telas tradicionais.</p>
+                <p>Os menus e fluxos serão disponibilizados nas próximas etapas.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="sa-footer">
+          <span class="sa-status">Somente demonstração visual. Nenhuma operação disponível.</span>
+        </footer>
+      </dialog>`;
+    const launcher = root.querySelector('.sa-launcher');
+    const dialog = root.querySelector('dialog');
+    const title = root.querySelector('#sa-title');
+    const expand = root.querySelector('[data-sa-action="expand"]');
+    // Navegadores sem suporte a dialog mantêm o ERP intacto.
+    if (typeof dialog.show !== 'function' || typeof dialog.showModal !== 'function') return;
+    document.body.appendChild(root);
+    mounted = true;
+
+    let mode = 'minimized';
+    let preferred = 'side';
+    let companyValue = company.value;
+
+    function allowed() {
+      try {
+        return !app.classList.contains('hidden') && Boolean(isAuthenticated());
+      } catch {
+        return false;
+      }
+    }
+
+    function minimize({ reset = false, restoreFocus = true } = {}) {
+      if (dialog.open) dialog.close();
+      mode = 'minimized';
+      if (reset) preferred = 'side';
+      dialog.removeAttribute('data-mode');
+      launcher.hidden = false;
+      launcher.setAttribute('aria-expanded', 'false');
+      if (restoreFocus && !root.hidden) launcher.focus();
+    }
+
+    function sync() {
+      const authenticated = allowed();
+      const changedCompany = companyValue !== company.value;
+      companyValue = company.value;
+      root.hidden = !authenticated;
+      if (!authenticated || changedCompany) minimize({ reset: true, restoreFocus: false });
+      return authenticated;
+    }
+
+    function open(next) {
+      if (!sync()) return;
+      if (dialog.open) dialog.close();
+      mode = preferred = next;
+      dialog.dataset.mode = next;
+      const full = next === 'full';
+      expand.setAttribute('aria-label', full ? 'Voltar ao painel lateral' : 'Abrir em tela completa');
+      expand.title = full ? 'Painel lateral' : 'Tela completa';
+      expand.firstElementChild.textContent = full ? '▣' : '⛶';
+      launcher.hidden = true;
+      launcher.setAttribute('aria-expanded', 'true');
+      if (full) dialog.showModal();
+      else dialog.show();
+      title.focus({ preventScroll: true });
+    }
+
+    launcher.addEventListener('click', () => open(preferred));
+    root.querySelector('[data-sa-action="minimize"]').addEventListener('click', () => minimize());
+    root.querySelector('[data-sa-action="close"]').addEventListener('click', () => minimize({ reset: true }));
+    expand.addEventListener('click', () => open(mode === 'full' ? 'side' : 'full'));
+    dialog.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      minimize();
+    });
+    dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      minimize();
+    });
+
+    // A aplicação existente é a fonte da visibilidade da sessão. A troca de
+    // empresa (inclusive a automática via chrome()) volta ao estado inicial.
+    new MutationObserver(sync).observe(app, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(sync).observe(company, { childList: true });
+    company.addEventListener('change', sync);
+    sync();
+  }
+
+  window.SAGAS_ASSISTENTE = Object.freeze({ mount });
+})();
