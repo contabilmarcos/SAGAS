@@ -37,7 +37,7 @@ Etapa 01 iniciada em nova conversa, conforme o cronograma, com a integração an
 
 ## 03/12/2026 — Etapa 01: estrutura visual
 
-**Status: em revisão pelo [PR #3](https://github.com/contabilmarcos/SAGAS/pull/3), sem merge nem publicação autorizada.** Branch `feat/assistente-etapa-01`, base `f285f2d27a843715c0a88c295116fea614f41394`. [Comparação com a main](https://github.com/contabilmarcos/SAGAS/compare/main...feat/assistente-etapa-01). Commits de interface `ce114fd`, estilos `89ae490`, integração `40eab3b`; testes e CI nos commits subsequentes.
+**Status: PR #3 integrado, com correção pós-merge em revisão; aceite final pendente.** Branch `feat/assistente-etapa-01`, base `f285f2d27a843715c0a88c295116fea614f41394`. [Comparação com a main](https://github.com/contabilmarcos/SAGAS/compare/main...feat/assistente-etapa-01). Commits de interface `ce114fd`, estilos `89ae490`, integração `40eab3b`; testes e CI nos commits subsequentes.
 
 ### Entrega e decisões
 
@@ -60,6 +60,14 @@ Etapa 01 iniciada em nova conversa, conforme o cronograma, com a integração an
 Não houve alterações no Worker, D1, workflows existentes ou configurações de produção; o workflow de publicação do Worker só aciona para os caminhos elegíveis na main (não abrangidos nesta entrega). O novo workflow é apenas teste. A hospedagem do frontend pode gerar preview da branch conforme configuração externa não verificada. Nenhum deploy produtivo foi solicitado. Reverter os commits do PR após merge ou descartar a branch antes dele, se necessário.
 
 Após aprovação explícita, conferir checks, integrar e verificar hospedagem e funcionamento do frontend. Só então iniciar a Etapa 02 em nova conversa conforme o cronograma, reconciliando este registro com o PR/merge real. Não antecipar motor de fluxos nem operações.
+
+### 03/12/2026 — integração e correção necessária
+
+- Aprovação explícita do PR #3 recebida. CI inicial falhou por incompatibilidade do Ubuntu 26.04 com Playwright 1.57.0, corrigida fixando Ubuntu 24.04 no commit `27fd4a1933bc5b4cecca9abc9429d4478a288e36`. [CI aprovado](https://github.com/contabilmarcos/SAGAS/actions/runs/47154971341): 140/140 verificações e teclado real.
+- [PR #3](https://github.com/contabilmarcos/SAGAS/pull/3) integrado em 03/12/2026 às 14h06 (UTC−03:00), merge `539963d0261b540c391fe31a7b8e44d18223abd0`. Comparação com a versão aprovada sem diferenças. Worker e schema preservados.
+- **Regressão detectada após o merge:** o [workflow de configuração da folha](https://github.com/contabilmarcos/SAGAS/actions/runs/47158468647) aprovou 169 testes e sintaxe dos módulos, porém falhou na sintaxe dos scripts inline do index. A integração foi inserida na primeira ocorrência de fechamento do body, dentro de um template de impressão da folha, e não no final do documento principal. O teste isolado não detectava essa falha. O [workflow de conferência](https://github.com/contabilmarcos/SAGAS/actions/runs/47158468664) passou.
+- Correção proposta na branch `fix/assistente-etapa-01-integracao`: restaurar byte a byte o conteúdo anterior do ERP e acrescentar somente os mesmos três pontos de integração, nas posições corretas. Todos os cinco scripts inline foram compilados com sucesso, sem executá-los. Adicionada validação da posição de integração e sintaxe de todo o index ao CI do assistente; nova execução pendente.
+- **Etapa 01 ainda não concluída**: correção precisa de revisão, CI aprovado, autorização e merge. Publicação do frontend e teste autenticado na hospedagem não confirmados; nenhum deploy do Worker ou intervenção no D1 necessário. Não iniciar a Etapa 02 até verificar a correção e a hospedagem.
 
 ## Modelo de registro para próximas etapas
 
