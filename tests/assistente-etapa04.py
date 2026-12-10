@@ -68,7 +68,7 @@ SAGAS_ASSISTENTE.mount(bridge);
 document.querySelector('#app').classList.remove('hidden');
 </script></body></html>"""
 html=html.replace('<link rel="stylesheet" href="../assistente/assistente.css">','<style>'+(ROOT/'assistente/assistente.css').read_text()+'</style>')
-for path in ['motor-fluxos.js','fluxos/demonstracao.js','fluxos/notas-fiscais.js','api.js','permissoes.js','interface-fluxos.js','assistente.js']:
+for path in ['motor-fluxos.js','fluxos/demonstracao.js','fluxos/notas-fiscais.js','fluxos/contabilidade.js','api.js','permissoes.js','interface-fluxos.js','assistente.js']:
     marker='<script src="../assistente/'+path+'"></script>'
     assert html.count(marker)==1, path
     html=html.replace(marker,'<script>'+(ROOT/'assistente'/path).read_text(encoding='utf-8')+'</script>')

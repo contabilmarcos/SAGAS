@@ -1,9 +1,10 @@
 /* Renderização dos fluxos dentro da estrutura visual da Etapa 01. */
 (() => {
   'use strict';
-  function mount(root, { guard, verify, contextKey, requestFor, onSaved }) {
+  function mount(root, { guard, verify, contextKey, requestFor, onSaved, onAccountingSaved }) {
     const notes = globalThis.SAGAS_NOTAS_FISCAIS;
-    const engine = globalThis.SAGAS_MOTOR_FLUXOS.createEngine(notes.register(globalThis.SAGAS_FLUXOS_DEMO.getModules()));
+    const accounting = globalThis.SAGAS_CONTABILIDADE;
+    const engine = globalThis.SAGAS_MOTOR_FLUXOS.createEngine(accounting.register(notes.register(globalThis.SAGAS_FLUXOS_DEMO.getModules())));
     const modules = engine.getModules();
     const policy = globalThis.SAGAS_ASSISTENTE_PERMISSOES;
     let access = null;
@@ -17,10 +18,10 @@
     const stageLabel = root.querySelector('.sa-stage');
     const bubble = root.querySelector('.sa-bubble');
     const status = root.querySelector('.sa-status');
-    stageLabel.textContent = 'Etapa 04 · Lançamento de notas fiscais';
-    root.querySelector('#sa-description').textContent = 'Escolha uma operação autorizada da empresa ativa. Exercícios são fictícios; o lançamento de notas fiscais é real.';
+    stageLabel.textContent = 'Etapa 05 · Lançamentos contábeis';
+    root.querySelector('#sa-description').textContent = 'Escolha uma operação autorizada da empresa ativa. Exercícios são fictícios; notas fiscais, lotes e lançamentos contábeis são operações reais.';
     bubble.lastElementChild.remove();
-    status.textContent = 'Exercícios não gravam dados. Notas fiscais reais exigem conferência e confirmação.';
+    status.textContent = 'Exercícios não gravam dados. Operações reais exigem conferência e confirmação.';
     const area = document.createElement('section');
     area.className = 'sa-flow';
     bubble.append(area);
@@ -29,6 +30,8 @@
     let pending = null;
     const invoice = notes.createController({engine,guard,verify,getAccess:()=>access,
       contextKey,requestFor,onSaved,repaint:()=>render(false)});
+    const ledger = accounting.createController({engine,guard,verify,getAccess:()=>access,
+      contextKey,requestFor,onSaved:onAccountingSaved,repaint:()=>render(false)});
 
     function element(tag, text, parent, className) {
       const node = document.createElement(tag);
@@ -97,6 +100,10 @@
         invoice.start();
         return;
       }
+      if (action.type === 'operation' && accounting.isOperation(after.operationId)) {
+        ledger.start();
+        return;
+      }
       render(true);
       if (action.type === 'confirm' && after.stage === 'executing' && pending === null) {
         const runId = after.runId;
@@ -145,6 +152,16 @@
           ({review:'Confira a Nota Fiscal',executing:'Gravando Nota Fiscal…',
             error:'Resultado da gravação',result:'Nota Fiscal lançada'})[s.stage];
         invoice.render(area,s,element);
+        if (focus) heading.focus({preventScroll:true});
+        return;
+      }
+      if (accounting.isOperation(s.operationId)) {
+        const batch = s.operationId === accounting.BATCH;
+        heading.textContent = s.stage === 'collect' ? op?.steps[s.step]?.label :
+          ({review:batch?'Confira o lote contábil':'Confira o lançamento contábil',
+            executing:'Gravando no SAGAS…',error:'Resultado da gravação',
+            result:batch?'Lote contábil criado':'Lançamento contabilizado'})[s.stage];
+        ledger.render(area,s,element);
         if (focus) heading.focus({preventScroll:true});
         return;
       }
@@ -208,15 +225,18 @@
     }
     function discard() {
       invoice.reset();
+      ledger.reset();
       if (pending !== null) { clearTimeout(pending); pending = null; }
       engine.dispatch({type: 'reset'});
     }
     function reset() { access = null; discard(); render(false); }
     function suspend() { access = null; render(false); }
-    function canUseNotes(expected) {
+    function canUseDomain(expected, operation) {
       const s = engine.getState();
-      return access?.key === expected && s.operationId === notes.OP && allowedState(s);
+      return access?.key === expected && s.operationId === operation &&
+        (operation === notes.OP || accounting.isOperation(operation)) && allowedState(s);
     }
+    const domainOperation = () => engine.getState().operationId;
     function applyAccess(result) {
       const previous = access;
       access = result;
@@ -237,7 +257,7 @@
       render(false);
     }
     render();
-    return Object.freeze({ reset, suspend, applyAccess, canUseNotes });
+    return Object.freeze({ reset, suspend, applyAccess, canUseDomain, domainOperation });
   }
   globalThis.SAGAS_INTERFACE_FLUXOS = Object.freeze({ mount });
 })();

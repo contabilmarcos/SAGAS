@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 index = (ROOT / 'index.html').read_text(encoding='utf-8')
 refs = re.findall(r'(?:src|href)="(assistente/[^"]+)"', index)
-assert len(refs) == 8 and all(re.search(r'\?v=[0-9a-f]{20}$', r) for r in refs)
+assert len(refs) == 9 and all(re.search(r'\?v=[0-9a-f]{20}$', r) for r in refs)
 assert len({urlsplit(r).query for r in refs}) == 1
 assets = {'/' + r: (ROOT / urlsplit(r).path).read_bytes() for r in refs}
 fixture = (ROOT / 'tests/assistente-etapa01.html').read_text(encoding='utf-8')
@@ -81,13 +81,13 @@ try:
         # Mesmo contexto e cache, mas novo HTML com URLs versionadas do index real.
         page.goto(origin + '/updated')
         page.locator('.sa-launcher').click()
-        expect(page.locator('.sa-stage')).to_have_text('Etapa 04 · Lançamento de notas fiscais')
+        expect(page.locator('.sa-stage')).to_have_text('Etapa 05 · Lançamentos contábeis')
         expect(page.locator('[data-sa-flow=module]')).to_have_count(5)
         expect(page.locator('.sa-launcher')).to_be_hidden()
         assert all(hits[path] == 1 for path in assets), hits
         assert hits['/assistente/assistente.js'] == 1 and hits['/assistente/assistente.css'] == 1, hits
         assert not errors and not external, (errors, external)
-        print('Cache HTTP aquecido confirmado: CSS/JS antigos reutilizados, 8 URLs novas carregadas e Etapa 04 aberta; sem erros ou HTTP externo.')
+        print('Cache HTTP aquecido confirmado: CSS/JS antigos reutilizados, 9 URLs novas carregadas e Etapa 05 aberta; sem erros ou HTTP externo.')
         browser.close()
 finally:
     server.shutdown()
