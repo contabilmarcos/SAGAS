@@ -122,7 +122,7 @@ Após aprovação explícita, conferir checks, integrar e verificar hospedagem e
 
 ## 03/12/2026 — Etapa 04: lançamento de notas fiscais
 
-**Status: PR #8 aprovado, integrado e publicado; homologação pendente de correção visual.** Base `51e9fcdbf2144d53085d781b2f611863dde262a7`. Commit inicial de implementação `9e5a823f49d2159572ba9456dbb607f59e9e24e1`.
+**Status final: concluída, integrada, publicada e aceita em 04/12/2026.** PRs #8 e #9; as pendências históricas abaixo foram encerradas pelo [aceite final](https://github.com/contabilmarcos/SAGAS/pull/9#issuecomment-7409793723). Base `51e9fcdbf2144d53085d781b2f611863dde262a7`. Commit inicial de implementação `9e5a823f49d2159572ba9456dbb607f59e9e24e1`.
 
 - Inventário do formulário tradicional `purchaseInvoiceForm()`, seu contrato de criação, consultas e validações do Worker registrado na arquitetura. O lançamento direto não requer ordem de compra. Não há campos próprios de tributos, descontos ou cadastro de condições de pagamento nesse contrato; não se criam campos/regras fiscais paralelos.
 - `assistente/fluxos/notas-fiscais.js`: operação real adicional em Notas e Estoque, três passos, pesquisa local por código/nome nos cadastros consultados via API autenticada, múltiplos itens, padrões de movimento/produto, campos opcionais, até 100 itens e 60 parcelas, valores e vencimentos editáveis, distribuição a partir do total calculado pelo Worker. Conferência dos dados, títulos, partidas e estoque; confirmação explícita e resultado identificado. Nenhum outro fluxo real criado.
@@ -139,6 +139,15 @@ Após aprovação explícita, conferir checks, integrar e verificar hospedagem e
 - Durante homologação, o responsável relatou a tela “Validando acesso…” ao alternar abas e durante o uso. Causa identificada: `refreshAccess()` chama `suspend()` antes de cada verificação de foco/visibilidade e de 30 segundos; esta função limpa os controles e a resposta idêntica reconstrói o DOM. O rascunho em memória sobrevive, mas foco, cursor, pesquisa e edição visual são interrompidos.
 - Branch `fix/assistente-etapa-04-revalidacao` (base: merge acima): primeira abertura e reabertura sem autorização continuam bloqueadas; renovação de rotina no mesmo contexto é silenciosa e não reconstrói o DOM se identidade, empresa, permissões e estado não mudaram. Ao ocultar a aba, invalida-se o check pendente, não o formulário; o retorno revalida. Consulta periódica não roda em aba oculta. Ações locais no contexto anteriormente autorizado podem continuar durante a consulta; início/confirmação aguardam a validação, e o shell exige acesso atual da operação de notas e aguarda check pendente antes de cada nova requisição de domínio. Logout, 401/403, falha, revogação, troca de contexto e expiração de rascunho mantêm os bloqueios e descartes. Nenhum retry de gravação.
 - Novos cenários Chromium nas suítes anteriores: check lento com edição/cursor/DOM preservados, foco e temporizador coalescidos, retorno de aba, pesquisa preservada, revogação durante confirmação e entre prévia e POST, sem escrita. Regressões existentes mantidas, versionamento das oito URLs e CI integral a conferir. Sem mudança no Worker, D1, regras de negócio ou workflows de publicação; o index muda apenas versão de cache. Reversão por descarte da branch ou revert do PR. Não publicar antes da aprovação e CI; homologar no navegador habitual, sem confirmar nota fictícia. Etapa 05 continua bloqueada até aceite final da Etapa 04.
+
+### Aceite final e encerramento da Etapa 04
+
+- [PR #9](https://github.com/contabilmarcos/SAGAS/pull/9) integrado em `3d7b2eb5cadfb6ec73d056231ac457c18923ce7f`. [CI](https://github.com/contabilmarcos/SAGAS/actions/runs/47189848378): 416 verificações aprovadas e cenários complementares, inclusive oito cenários de notas, cinco scripts inline e cache aquecido. [Pages](https://github.com/contabilmarcos/SAGAS/actions/runs/47190516730) publicado em 03/12/2026 às 16h57min20s (UTC−03:00), versão `71fce1ac36f5adf19a96`. Worker e D1 preservados na correção.
+- [Aceite final em 04/12](https://github.com/contabilmarcos/SAGAS/pull/9#issuecomment-7409793723): responsável confirmou "Tudo funcionando" na hospedagem. Não houve gravação fictícia em produção nem verificação autenticada independente. Etapa 05 liberada.
+
+## 10/12/2026 — Etapa 05: lançamentos contábeis
+
+**Em desenvolvimento, sem autorização de merge/publicação.** Branch `feat/assistente-etapa-05`, base `3d7b2eb5cadfb6ec73d056231ac457c18923ce7f`. Clonagem direta bloqueada por DNS; alterações via conector. Testes integrais a conferir no CI do PR, sem dados reais.
 
 ## Modelo de registro para próximas etapas
 

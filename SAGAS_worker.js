@@ -1479,8 +1479,75 @@ async function validateManualCover(env, companyId, batch) {
   }
 }
 
-async function createBatch(env, request, auth, companyId, body) {
+
+/* Etapa 05: prévia e comparação de efeitos dos serviços existentes.
+ * O UUID é a identidade da tentativa, protegida pela chave primária original.
+ * O digest compara a conferência, não substitui autorização nem reserva dados.
+ */
+const assistantAccountingPermissions = {
+  batch: ["accounting.period.read","accounting.batch.read","accounting.batch.manage"],
+  entry: ["accounting.period.read","accounting.batch.read","accounting.entry.read","accounting.entry.create",
+    "accounting.account.read","core.branch.read","accounting.cost_center.read","accounting.history.read"]
+};
+async function assistantAccountingRequest(env,auth,companyId,body,kind,previewOnly) {
+  if (!previewOnly && !Object.hasOwn(body,"assistant_review") && !Object.hasOwn(body,"assistant_request_id")) return null;
+  for (const code of assistantAccountingPermissions[kind]) await requirePermission(env,auth.user.id,companyId,code);
+  const id=String(body.assistant_request_id||"");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id) ||
+      (!previewOnly && !/^[a-f0-9]{64}$/.test(String(body.assistant_review||""))))
+    throw new HttpError(400,"Identificação ou conferência do Assistente inválida.","ACCOUNTING_REVIEW_REQUIRED");
+  return id;
+}
+async function assistantAccountingPreview(auth,companyId,body,kind,data,previewOnly) {
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify({
+    kind,user_id:auth.user.id,company_id:companyId,request_id:body.assistant_request_id,data
+  })));
+  const review_token=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
+  if (!previewOnly && body.assistant_review!==review_token)
+    throw new HttpError(409,"Os dados contábeis mudaram. Confira novamente.","ACCOUNTING_REVIEW_CHANGED");
+  return {...data,review_token};
+}
+function assistantPeriodSummary(p) {
+  return {id:p.id,code:p.code,start_date:p.start_date,end_date:p.end_date,status:p.status,closed_until:p.closed_until||null};
+}
+const assistantPeriodOpenSQL = "p.status<>'LOCKED' AND NOT(p.status='CLOSED' AND COALESCE(p.closed_until,'')='') AND (COALESCE(p.closed_until,'')='' OR p.closed_until<?)";
+async function assistantEntryEffects(env,companyId,body,v) {
+  if (Number(v.batch.code)===0 || v.batch.id==="official")
+    throw new HttpError(400,"Lote 0 é reservado à integração oficial.","INVALID_BATCH_CODE");
+  if (!Number.isSafeInteger(v.debit) || !Number.isSafeInteger(v.credit) || v.debit<=0 ||
+      v.lines.length>40 || v.lines.reduce((n,l)=>n+l.allocations.length,0)>40)
+    throw new HttpError(400,"Valores ou quantidade de partidas/rateios inválidos (limite de 40 de cada).","VALIDATION_ERROR");
+  const cache=new Map();
+  async function lookup(table,id) {
+    if (!id) return null;
+    const key=table+":"+id;
+    if (!cache.has(key)) {
+      const row=await assertCompanyEntity(env,table,id,companyId);
+      if (!row.active) throw new HttpError(400,"Cadastro inativo: "+row.code,"VALIDATION_ERROR");
+      cache.set(key,{id:row.id,code:row.code,name:row.name||row.description||"",complement_required:row.complement_required||0});
+    }
+    return cache.get(key);
+  }
+  const lines=[];
+  for (const l of v.lines) {
+    if (!Number.isSafeInteger(l.amount_cents) || l.allocations.some(a=>!Number.isSafeInteger(a.amount_cents)||!Number.isInteger(a.percentage_basis_points)))
+      throw new HttpError(400,"Valores ou percentual de rateio inválidos.","VALIDATION_ERROR");
+    lines.push({line_no:l.line_no,side:l.side,amount_cents:l.amount_cents,account:await lookup("accounts",l.account_id),
+      branch:await lookup("branches",l.branch_id),cost_center:await lookup("cost_centers",l.cost_center_id),
+      history:await lookup("history_templates",l.history_template_id),history_complement:l.history_complement,
+      document_number:l.document_number,allocations:await Promise.all(l.allocations.map(async a=>({
+        cost_center:await lookup("cost_centers",a.cost_center_id),amount_cents:a.amount_cents,percentage_basis_points:a.percentage_basis_points
+      })))});
+  }
+  return {batch:{id:v.batch.id,code:v.batch.code,description:v.batch.description,start_date:v.batch.start_date,end_date:v.batch.end_date,status:v.batch.status},
+    period:assistantPeriodSummary(v.period),entry_date:v.date,branch:await lookup("branches",body.branch_id),
+    document_number:cleanText(body.document_number,120),description:cleanText(body.description,1000),
+    source_module:"ACCOUNTING",status:"POSTED",official_status:"PENDING",total_debit_cents:v.debit,total_credit_cents:v.credit,lines};
+}
+
+async function createBatch(env, request, auth, companyId, body, {previewOnly=false}={}) {
   await requirePermission(env, auth.user.id, companyId, "accounting.batch.manage");
+  const assistantId=await assistantAccountingRequest(env,auth,companyId,body,"batch",previewOnly);
   await ensureAccountingPeriodSchema(env);
   await ensureBatchIntegrationSchema(env);
 
@@ -1536,18 +1603,28 @@ async function createBatch(env, request, auth, companyId, body) {
   }else{
     code=await nextBatchCode(env,companyId);
   }
-  const id=uuid();
-
+  const id=assistantId||uuid();
+  const description=cleanText(required(body.description,"description"),500);
+  if (assistantId) {
+    if (coverAmountCents!==null&&!Number.isSafeInteger(coverAmountCents)) throw new HttpError(400,"Valor da capa inválido.","VALIDATION_ERROR");
+    const preview=await assistantAccountingPreview(auth,companyId,body,"batch",{
+      id,period:assistantPeriodSummary(period),code,description,start_date:start,end_date:end,
+      cover_mode:coverMode,cover_amount_cents:coverAmountCents,status:"OPEN"
+    },previewOnly);
+    if (previewOnly) return preview;
+  }
+  // A condição abaixo preserva a janela aberta até a inserção; NULL em company_id aborta a gravação.
+  const companySlot=assistantId?`CASE WHEN EXISTS(SELECT 1 FROM accounting_periods p WHERE p.id=? AND p.company_id=? AND p.start_date<=? AND p.end_date>=? AND ${assistantPeriodOpenSQL}) THEN ? ELSE NULL END`:"?";
   try{await env.DB.prepare(`
     INSERT INTO journal_batches
       (id,company_id,period_id,code,description,start_date,end_date,status,created_by,cover_mode,cover_amount_cents)
-    VALUES (?,?,?,?,?,?,?,'OPEN',?,?,?)
+    VALUES (?,${companySlot},?,?,?,?,?,'OPEN',?,?,?)
   `).bind(
     id,
-    companyId,
+    ...(assistantId?[period.id,companyId,start,end,start,companyId]:[companyId]),
     period.id,
     code,
-    cleanText(required(body.description,"description"),500),
+    description,
     start,
     end,
     auth.user.id,
@@ -2201,20 +2278,37 @@ async function validateEntry(env, companyId, body) {
   return {batch,period,date,lines:normalized,debit,credit};
 }
 
-async function createEntry(env, request, auth, companyId, body) {
+async function createEntry(env, request, auth, companyId, body, {previewOnly=false}={}) {
   await requirePermission(env, auth.user.id, companyId, "accounting.entry.create");
-
-  const v=await validateEntry(env,companyId,body), entryId=uuid();
-
+  const assistantId=await assistantAccountingRequest(env,auth,companyId,body,"entry",previewOnly);
+  if (assistantId) {
+    // Não admitir origem externa nem dados extras de integração pelo Assistente.
+    body={...body,source_module:"ACCOUNTING",source_reference:null};
+    if (!Array.isArray(body.lines)||body.lines.length>40||body.lines.reduce((n,l)=>n+(Array.isArray(l.allocations)?l.allocations.length:0),0)>40)
+      throw new HttpError(400,"Limite de 40 partidas e 40 rateios por lançamento do Assistente.","VALIDATION_ERROR");
+  }
+  const v=await validateEntry(env,companyId,body), entryId=assistantId||uuid();
+  if (assistantId) {
+    const data=await assistantEntryEffects(env,companyId,body,v);
+    const preview=await assistantAccountingPreview(auth,companyId,body,"entry",{id:entryId,...data},previewOnly);
+    if (previewOnly) return preview;
+  }
+  // Guarda no INSERT atômico contra fechamento/bloqueio entre a validação e o batch.
+  const companySlot=assistantId?`CASE WHEN EXISTS(
+    SELECT 1 FROM journal_batches b JOIN accounting_periods p ON p.id=b.period_id
+    WHERE b.id=? AND b.company_id=? AND p.company_id=b.company_id AND b.status='OPEN'
+      AND b.code<>'0' AND b.start_date<=? AND b.end_date>=? AND p.start_date<=? AND p.end_date>=?
+      AND ${assistantPeriodOpenSQL}
+  ) THEN ? ELSE NULL END`:"?";
   const stmts=[
     env.DB.prepare(`
       INSERT INTO journal_entries
         (id,company_id,batch_id,branch_id,entry_date,document_number,description,source_module,source_reference,
          status,total_debit_cents,total_credit_cents,created_by,posted_by,posted_at)
-      VALUES (?,?,?,?,?,?,?,?,?,'POSTED',?,?,?,?,CURRENT_TIMESTAMP)
+      VALUES (?,${companySlot},?,?,?,?,?,?,?,'POSTED',?,?,?,?,CURRENT_TIMESTAMP)
     `).bind(
       entryId,
-      companyId,
+      ...(assistantId?[v.batch.id,companyId,v.date,v.date,v.date,v.date,v.date,companyId]:[companyId]),
       v.batch.id,
       body.branch_id||null,
       v.date,
@@ -10803,6 +10897,7 @@ async function route(request, env) {
     await requirePermission(env,auth.user.id,companyId,"accounting.batch.read");
     return ok(await listBatchesDetailed(env,companyId));
   }
+  if (method==="POST" && path==="/api/journal-batches/preview") return ok({preview:await createBatch(env,request,auth,companyId,await readJson(request),{previewOnly:true})});
   if (method==="POST" && path==="/api/journal-batches") return ok({batch:await createBatch(env,request,auth,companyId,await readJson(request))},201);
 
   p=routeMatch(path,"/api/journal-batches/:id/lock");
@@ -10906,6 +11001,7 @@ async function route(request, env) {
     }
     return ok({entries:await listEntries(env,companyId,url.searchParams.get("limit"),filterDefinition)});
   }
+  if (method==="POST" && path==="/api/journal-entries/preview") return ok({preview:await createEntry(env,request,auth,companyId,await readJson(request),{previewOnly:true})});
   if (method==="POST" && path==="/api/journal-entries") return ok({entry:await createEntry(env,request,auth,companyId,await readJson(request))},201);
   p=routeMatch(path,"/api/journal-entries/:id");
   if (p && method==="GET") { await requirePermission(env,auth.user.id,companyId,"accounting.entry.read"); return ok({entry:await getEntry(env,companyId,p.id)}); }
