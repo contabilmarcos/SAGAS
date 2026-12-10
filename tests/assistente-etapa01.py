@@ -9,7 +9,7 @@ css = (ROOT / 'assistente/assistente.css').read_text(encoding='utf-8')
 # Inserir os arquivos reais na fixture torna a execucao independente de rede.
 html = fixture.replace('<link rel="stylesheet" href="../assistente/assistente.css">',
                        '<style>' + css + '</style>')
-for path in ['assistente/motor-fluxos.js', 'assistente/fluxos/demonstracao.js', 'assistente/fluxos/notas-fiscais.js',
+for path in ['assistente/motor-fluxos.js', 'assistente/fluxos/demonstracao.js', 'assistente/fluxos/notas-fiscais.js', 'assistente/fluxos/contabilidade.js',
              'assistente/api.js', 'assistente/permissoes.js',
              'assistente/interface-fluxos.js', 'assistente/assistente.js']:
     marker = '<script src="../' + path + '"></script>'

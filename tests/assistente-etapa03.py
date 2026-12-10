@@ -30,7 +30,7 @@ SAGAS_ASSISTENTE.mount(bridge);
 document.querySelector('#app').classList.remove('hidden');
 </script></body></html>"""
 html=html.replace('<link rel="stylesheet" href="../assistente/assistente.css">','<style>'+(ROOT/'assistente/assistente.css').read_text()+'</style>')
-for path in ['motor-fluxos.js','fluxos/demonstracao.js','fluxos/notas-fiscais.js','api.js','permissoes.js','interface-fluxos.js','assistente.js']:
+for path in ['motor-fluxos.js','fluxos/demonstracao.js','fluxos/notas-fiscais.js','fluxos/contabilidade.js','api.js','permissoes.js','interface-fluxos.js','assistente.js']:
     html=html.replace('<script src="../assistente/'+path+'"></script>','<script>'+(ROOT/'assistente'/path).read_text()+'</script>')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or None)
