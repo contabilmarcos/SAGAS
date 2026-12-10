@@ -3,9 +3,9 @@
   'use strict';
   let mounted = false;
 
-  function mount({ readContext, request, onExpired, onInvoiceSaved = () => {} } = {}) {
+  function mount({ readContext, request, onExpired, onInvoiceSaved = () => {}, onAccountingSaved = () => {} } = {}) {
     if (mounted || !window.SAGAS_ASSISTENTE_API || !window.SAGAS_ASSISTENTE_PERMISSOES ||
-        !window.SAGAS_MOTOR_FLUXOS || !window.SAGAS_FLUXOS_DEMO || !window.SAGAS_NOTAS_FISCAIS || !window.SAGAS_INTERFACE_FLUXOS) return;
+        !window.SAGAS_MOTOR_FLUXOS || !window.SAGAS_FLUXOS_DEMO || !window.SAGAS_NOTAS_FISCAIS || !window.SAGAS_CONTABILIDADE || !window.SAGAS_INTERFACE_FLUXOS) return;
     if ([readContext, request, onExpired].some(fn => typeof fn !== 'function')) return;
     const security = window.SAGAS_ASSISTENTE_API.createSession({ readContext, request, onExpired });
     const app = document.getElementById('app');
@@ -183,10 +183,10 @@
     // Delegação autenticada com contexto fixado antes de cada requisição.
     // Nunca repetir POST, nem expirar a sessão de um usuário/contexto posterior.
     async function requestFor(expected, path, options) {
-      const epoch = operationEpoch;
+      const epoch = operationEpoch, operation = flow.domainOperation();
       const current = () => operationEpoch === epoch && expected === security.contextKey();
       const permitted = () => sync() && dialog.open && visibleTab() && current() &&
-        flow.canUseNotes(expected);
+        flow.canUseDomain(expected, operation);
       if (!permitted()) throw Error('Acesso ou contexto alterado.');
       // A verificação silenciosa nunca autoriza um novo I/O por conta própria.
       // Aguardar todos os checks em curso e conferir novamente antes do envio.
@@ -211,7 +211,8 @@
     flow = window.SAGAS_INTERFACE_FLUXOS.mount(root, {
       guard: () => sync() && dialog.open && visibleTab(), verify: refreshAccess,
       contextKey: security.contextKey, requestFor,
-      onSaved: expected => { if (expected === security.contextKey()) onInvoiceSaved(); }
+      onSaved: expected => { if (expected === security.contextKey()) onInvoiceSaved(); },
+      onAccountingSaved: (expected, op) => { if (expected === security.contextKey()) onAccountingSaved(op); }
     });
     sync();
   }

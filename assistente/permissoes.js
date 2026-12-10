@@ -16,6 +16,11 @@
       return access?.status === 'ready' && Array.isArray(required) && required.length > 0 &&
         Array.isArray(access.permissions) && required.every(code => access.permissions.includes(code));
     }
+    if (moduleId === 'contabilidade' && globalThis.SAGAS_CONTABILIDADE?.isOperation(operationId)) {
+      const required = globalThis.SAGAS_CONTABILIDADE.permissions[operationId];
+      return access?.status === 'ready' && Array.isArray(access.permissions) &&
+        required.every(code => access.permissions.includes(code));
+    }
     const code = rules.get(moduleId + '/' + operationId);
     return access?.status === 'ready' && Boolean(code) &&
       Array.isArray(access.permissions) && access.permissions.includes(code);
