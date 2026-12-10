@@ -1547,7 +1547,8 @@ async function assistantEntryEffects(env,companyId,body,v) {
 
 async function createBatch(env, request, auth, companyId, body, {previewOnly=false}={}) {
   await requirePermission(env, auth.user.id, companyId, "accounting.batch.manage");
-  const assistantId=await assistantAccountingRequest(env,auth,companyId,body,"batch",previewOnly);
+  const assistantId=(previewOnly || Object.hasOwn(body,"assistant_review") || Object.hasOwn(body,"assistant_request_id"))
+    ? await assistantAccountingRequest(env,auth,companyId,body,"batch",previewOnly) : null;
   await ensureAccountingPeriodSchema(env);
   await ensureBatchIntegrationSchema(env);
 
@@ -2280,7 +2281,8 @@ async function validateEntry(env, companyId, body) {
 
 async function createEntry(env, request, auth, companyId, body, {previewOnly=false}={}) {
   await requirePermission(env, auth.user.id, companyId, "accounting.entry.create");
-  const assistantId=await assistantAccountingRequest(env,auth,companyId,body,"entry",previewOnly);
+  const assistantId=(previewOnly || Object.hasOwn(body,"assistant_review") || Object.hasOwn(body,"assistant_request_id"))
+    ? await assistantAccountingRequest(env,auth,companyId,body,"entry",previewOnly) : null;
   if (assistantId) {
     // Não admitir origem externa nem dados extras de integração pelo Assistente.
     body={...body,source_module:"ACCOUNTING",source_reference:null};
